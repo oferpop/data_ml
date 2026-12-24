@@ -225,6 +225,8 @@ const cardOff = (id) => CARD_FEATS[id] && CARD_FEATS[id].every((f) => off.includ
 
 // Sign-up comes first: until this phone has signed up (and approved updates), the page offers only the sign-up.
 const joined = () => { try { return !!localStorage.getItem("mb-joined"); } catch { return false; } };
+// The QR lands straight on the sign-up page; once signed up, this page opens everything.
+if (!joined()) location.replace($("c-signup").getAttribute("href"));
 const OPEN_BEFORE_JOIN = ["c-thanks", "c-facebook"];
 let lastPhase = "before", lastStage = null;
 
