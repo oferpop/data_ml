@@ -68,10 +68,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, label:focus-w
   background: radial-gradient(ellipse 70% 50% at 50% 30%, rgba(255, 201, 74, .16), transparent 70%), #0b0716; text-align: center; }
 .meter-eyebrow { font-size: clamp(1rem, 2.2vw, 1.6rem); letter-spacing: .2em; color: var(--muted); font-weight: 600; }
 .meter-title { font-family: var(--font-display); font-size: clamp(2.6rem, 11vh, 7rem); line-height: .9; margin: 0; color: var(--spot); text-shadow: 0 0 40px rgba(255, 201, 74, .45); }
-.meter-cols { display: flex; justify-content: center; align-items: flex-end; gap: 10vw; }
-.meter-col { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 1.5vh; width: min(420px, 34vw); transition: transform .6s; }
-.meter-track { position: relative; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
-.meter-bar { flex: none; width: 62%; height: 20vh; border-radius: 18px 18px 6px 6px; transition: height 1.8s cubic-bezier(.34, 1.45, .64, 1); position: relative; }
+.meter-cols { display: flex; justify-content: center; align-items: stretch; gap: 10vw; height: 60vh; }
+.meter-col { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 1.5vh; width: min(420px, 34vw); height: 100%; transition: transform .6s; }
+.meter-track { position: relative; width: 100%; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.meter-bar { flex: none; width: 62%; height: 1.5vh; border-radius: 18px 18px 6px 6px; position: relative; }
 .meter-bar::before { content: ""; position: absolute; inset-inline: 6%; top: -10px; height: 20px; border-radius: 10px; background: #fff; box-shadow: 0 0 30px 10px rgba(255, 255, 255, .6); animation: meterPulse 1.1s ease-in-out infinite; }
 @keyframes meterPulse { 50% { box-shadow: 0 0 50px 20px rgba(255, 255, 255, .85); } }
 .meter-col.a .meter-bar { background: linear-gradient(0deg, #ff9d00, #ffe08a); box-shadow: 0 0 70px rgba(255, 201, 74, .55); }
@@ -87,7 +87,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, label:focus-w
 .meter-total { color: var(--muted); font-size: clamp(1rem, 2vw, 1.6rem); }
 .meter.flash .meter-cols { animation: meterShake .5s; }
 @keyframes meterShake { 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
-@media (prefers-reduced-motion: reduce) { .meter-bar { transition: none; } .meter-bar::before, .meter.flash .meter-cols { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .meter-bar::before, .meter.flash .meter-cols { animation: none; } }
 .meter-form { display: grid; grid-template-columns: 1fr 7rem; gap: 8px; }
 .meter-form input { min-width: 0; }
 
@@ -1428,36 +1428,57 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   // ---------- Closing-song meter ----------
   // Facebook doesn't let a site read poll counts, so the band types them in; the meter animates from the last numbers.
   const pctOf = (x, y) => (x + y ? Math.round((100 * x) / (x + y)) : 50);
-  function countUp(el, to) {
-    const from = +el.dataset.v || 50, t0 = performance.now();
-    el.dataset.v = to;
-    const step = (t) => {
-      const k = Math.min(1, (t - t0) / 1400);
-      el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))) + "%";
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
+  // Every time the meter comes up it builds suspense: both columns climb from 0 together to the trailing song's
+  // share, hold neck and neck, then the leader breaks away to the top; the crown and the arrows land last.
+  let meterRun = 0;
   function drawMeter() {
-    const m = state.meter;
+    const m = state.meter, run = ++meterRun;
     $("mAName").textContent = m.a || "שיר א׳";
     $("mBName").textContent = m.b || "שיר ב׳";
-    const pa = pctOf(m.va, m.vb), prev = pctOf(m.pva, m.pvb), had = m.pva + m.pvb > 0;
-    countUp($("mAPct"), pa); countUp($("mBPct"), 100 - pa);
-    // Columns rise to their share; the leader's column reaches the top of the stage.
-    const top = Math.max(pa, 100 - pa) || 1;
-    $("mABar").style.height = Math.max(3, (pa / top) * 36) + "vh";
-    $("mBBar").style.height = Math.max(3, ((100 - pa) / top) * 36) + "vh";
-    const trend = (el, now, before) => {
-      el.className = "meter-trend" + (had && now !== before ? (now > before ? " up" : " down") : "");
-      el.textContent = !had || now === before ? "" : now > before ? "▲ עולה" : "▼ יורד";
+    const pa = pctOf(m.va, m.vb), pb = 100 - pa, prev = pctOf(m.pva, m.pvb), had = m.pva + m.pvb > 0;
+    const top = Math.max(pa, pb) || 1, low = Math.min(pa, pb);
+    const vh = (pct) => Math.max(1.5, (pct / top) * 36) + "vh";
+    const set = (a, b) => {
+      $("mABar").style.height = vh(a); $("mBBar").style.height = vh(b);
+      $("mAPct").textContent = Math.round(a) + "%"; $("mBPct").textContent = Math.round(b) + "%";
     };
-    trend($("mATrend"), pa, prev);
-    trend($("mBTrend"), 100 - pa, 100 - prev);
-    $("mA").classList.toggle("lead", pa > 50);
-    $("mB").classList.toggle("lead", pa < 50);
+    ["mATrend", "mBTrend"].forEach((id) => { $(id).textContent = ""; $(id).className = "meter-trend"; });
+    $("mA").classList.remove("lead"); $("mB").classList.remove("lead");
     $("mTotal").textContent = "מצביעים עכשיו בעמוד הפייסבוק שלנו!";
-    $("meter").classList.remove("flash"); void $("meter").offsetWidth; $("meter").classList.add("flash");
+    $("meter").classList.remove("flash");
+    const finish = () => {
+      set(pa, pb);
+      const trend = (el, now, before) => {
+        el.className = "meter-trend" + (had && now !== before ? (now > before ? " up" : " down") : "");
+        el.textContent = !had || now === before ? "" : now > before ? "▲ עולה" : "▼ יורד";
+      };
+      trend($("mATrend"), pa, prev);
+      trend($("mBTrend"), pb, 100 - prev);
+      $("mA").classList.toggle("lead", pa > pb);
+      $("mB").classList.toggle("lead", pb > pa);
+      void $("meter").offsetWidth; $("meter").classList.add("flash");
+    };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
+    const ease = (k) => (k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+    const CLIMB = 3200, HOLD = 1100, BREAK = 1700, t0 = performance.now();
+    const step = (t) => {
+      if (run !== meterRun || $("meter").hidden) return;
+      const e = t - t0;
+      if (e < CLIMB) {
+        // Neck and neck, with a little jitter so it looks like it could go either way.
+        const v = low * ease(e / CLIMB), j = Math.sin(e / 90) * Math.min(1.2, v / 10);
+        set(v + j, v - j);
+      } else if (e < CLIMB + HOLD) {
+        const j = Math.sin(e / 60) * 0.8;
+        set(low + j, low - j);
+      } else if (e < CLIMB + HOLD + BREAK) {
+        const v = low + (top - low) * ease((e - CLIMB - HOLD) / BREAK);
+        set(pa >= pb ? v : low, pb > pa ? v : low);
+      } else return finish();
+      requestAnimationFrame(step);
+    };
+    set(0, 0);
+    requestAnimationFrame(step);
   }
   function toggleMeter(on = $("meter").hidden) {
     $("meter").hidden = !on;
