@@ -83,6 +83,11 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
   </div>
 
   <div class="cards">
+    <a class="card" id="c-vote" href="#" target="_blank" rel="noopener">
+      <span class="ico">🗳</span>
+      <span><b>בוחרים את שיר הסיום</b><small>ההצבעה בראש העמוד שלנו בפייסבוק</small></span>
+      <span class="go">←</span>
+    </a>
     <a class="card" id="c-signup" href="signup-site/">
       <span class="ico">🎸</span>
       <span><b>הרשמה להגרלות וחידון ביטלס</b><small>בוחרים שיר, ואולי זוכים לבחור את השיר הבא</small></span>
@@ -96,11 +101,6 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
     <a class="card" id="c-lights" href="lights.html">
       <span class="ico">✨</span>
       <span><b>אורות קהל</b><small>הטלפון שלכם נדלק יחד עם הלהקה</small></span>
-      <span class="go">←</span>
-    </a>
-    <a class="card" id="c-vote" href="#" target="_blank" rel="noopener">
-      <span class="ico">🗳</span>
-      <span><b>בוחרים את שיר הסיום</b><small>ההצבעה בראש העמוד שלנו בפייסבוק</small></span>
       <span class="go">←</span>
     </a>
     <a class="card" id="c-whatsapp" href="#" target="_blank" rel="noopener">
@@ -139,9 +139,9 @@ if (FACEBOOK_URL) { $("c-facebook").href = FACEBOOK_URL; $("c-vote").href = FACE
 // Which cards each phase opens.
 const PHASES = {
   before: { line: "ערב ביטלס · ההופעה עוד רגע מתחילה", text: "נרשמים, עונים על החידון ושולחים תמונה. שמרו את הדף פתוח: הוא יראה לכם מה קורה בהופעה.",
-    cards: ["c-signup", "c-photo"] },
+    cards: ["c-vote", "c-signup", "c-photo"] },
   during: { line: "ערב ביטלס · ההופעה התחילה!", text: "שלחו תמונות מההופעה, והדליקו את הטלפון כשהלהקה קוראת לכם.",
-    cards: ["c-photo", "c-lights", "c-vote"] },
+    cards: ["c-vote", "c-photo", "c-lights"] },
   after: { line: "ערב ביטלס · תודה שבאתם", text: "רוצים לדעת מתי ההופעה הבאה באזור שלכם?",
     cards: ["c-thanks", "c-whatsapp", "c-facebook"] },
 };
@@ -164,8 +164,6 @@ function show(phase, stage) {
   for (const id of ["c-thanks", "c-signup", "c-photo", "c-lights", "c-vote", "c-whatsapp", "c-facebook"]) {
     $(id).hidden = !p.cards.includes(id) || (id in LINKED && !LINKED[id]);
   }
-  // The vote opens only when the band brings up the closing song (key 4).
-  if (stage !== "finale") $("c-vote").hidden = true;
   const s = STAGES[stage];
   const on = s && p.cards.includes(s.card) ? s : null;
   document.querySelectorAll(".card").forEach((c) => c.classList.toggle("current", !!on && c.id === on.card));
