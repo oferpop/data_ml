@@ -106,6 +106,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, label:focus-w
 @keyframes noiseThrob { to { transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .noise.max .noise-word, .noise.max .noise-leds { animation: none; } }
 .noise-ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.feat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; }
+.feat-grid .toggle { padding: 6px 8px; background: var(--stage); border: 1px solid var(--line); }
+.feat-grid .toggle:has(input:not(:checked)) { opacity: .55; text-decoration: line-through; }
 
 /* ---------- Stage ---------- */
 .stage {
@@ -435,7 +438,21 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   </section>
 
   <div class="panels">
-    <section class="panel" aria-labelledby="noiseTitle">
+    <section class="panel" aria-labelledby="featTitle">
+      <h2 id="featTitle">מה יש בהופעה הערב <small id="featCount"></small></h2>
+      <p class="hint">מסמנים מה משתתף בהופעה הזאת. מה שלא מסומן נעלם מהלשוניות ומהמקשים, וגם מהטלפונים של הקהל. אפשר לשנות בכל רגע, גם באמצע ההופעה.</p>
+      <div class="feat-grid" id="featGrid">
+        <label class="toggle"><input type="checkbox" data-feat="trivia"> 🧠 חידון ביטלס</label>
+        <label class="toggle"><input type="checkbox" data-feat="song"> 🎸 הגרלת שיר</label>
+        <label class="toggle"><input type="checkbox" data-feat="shirt"> 👕 הגרלת חולצה</label>
+        <label class="toggle"><input type="checkbox" data-feat="finale"> 🗳 שיר הסיום (פייסבוק)</label>
+        <label class="toggle"><input type="checkbox" data-feat="photos"> 📸 קיר תמונות</label>
+        <label class="toggle"><input type="checkbox" data-feat="lights"> ✨ אורות קהל</label>
+        <label class="toggle"><input type="checkbox" data-feat="meter"> 📊 מד שיר הסיום</label>
+        <label class="toggle"><input type="checkbox" data-feat="noise"> 👏 מד רעש</label>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="noiseTitle" data-feat-panel="noise">
       <h2 id="noiseTitle">מד רעש <small>מקש N</small></h2>
       <p class="hint">המד לא שומע את הקהל: אתם מזיזים אותו. <b>מקש N</b> מציג אותו על המסך, ואז <b>חץ למעלה / + / הקליקר קדימה</b> מעלים, <b>חץ למטה / − / הקליקר אחורה</b> מורידים, ו‑<b>0</b> מאפס. מגיעים לשיא, והמסך מתפוצץ.</p>
       <div class="noise-ctl">
@@ -447,7 +464,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
         <span class="pool-line" id="noiseLevel"></span>
       </div>
     </section>
-    <section class="panel" aria-labelledby="meterTitle">
+    <section class="panel" aria-labelledby="meterTitle" data-feat-panel="meter">
       <h2 id="meterTitle">מד שיר הסיום <small>מקש M</small></h2>
       <p class="hint">מעתיקים מהסקר בפייסבוק את מספר הקולות (או את האחוזים) לכל שיר ולוחצים „עדכון המד”. על המסך מופיעים רק אחוזים, בשתי עמודות שעולות ויורדות. <b>מקש M</b> מציג ומסתיר אותו מכל חלק של הערב.</p>
       <form id="meterForm" class="meter-form">
@@ -776,6 +793,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   state.photoCfg = state.photoCfg || { moderate: true, seconds: 6 };
   state.phase = state.phase || "before"; // what the audience page shows: before / during / after the show
   state.meter = state.meter || { a: "", b: "", va: 0, vb: 0, pva: 0, pvb: 0 }; // closing-song vote, typed in from Facebook
+  state.off = state.off || []; // features the band turned off for tonight's show
   state.photoStatus = state.photoStatus || {}; // approvals of photos from the photo page, by Drive file id
   // The band's own sign-up page and its sheet's "במה" tab, so a fresh browser is connected from the start.
   // Clearing either field in the panel keeps it cleared.
@@ -1440,8 +1458,9 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     spin();
   }
 
+  const isOn = (f) => !state.off.includes(f);
   function setMode(m) {
-    if (spinning || m === state.mode) return;
+    if (spinning || m === state.mode || !isOn(m)) return;
     state.mode = m;
     qrOn = false;
     save();
@@ -1451,8 +1470,30 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
 
   // Tell the audience page (show.html) which part of the evening is on, so it can point phones there.
   function announceStage() {
-    fetch(STAGE_TOPIC, { method: "POST", body: JSON.stringify({ phase: state.phase, stage: state.mode }) }).catch(() => {});
+    fetch(STAGE_TOPIC, { method: "POST", body: JSON.stringify({ phase: state.phase, stage: state.mode, off: state.off }) }).catch(() => {});
   }
+
+  // ---------- Tonight's features ----------
+  function applyFeatures() {
+    document.querySelectorAll("[data-feat]").forEach((c) => (c.checked = isOn(c.dataset.feat)));
+    document.querySelectorAll(".mode-btn").forEach((b) => (b.hidden = !isOn(b.dataset.mode)));
+    document.querySelectorAll("[data-feat-panel]").forEach((p) => (p.hidden = !isOn(p.dataset.featPanel)));
+    const total = document.querySelectorAll("[data-feat]").length;
+    $("featCount").textContent = `${total - state.off.length} מתוך ${total} פעילים`;
+    // If the part on screen was just turned off, move to the first part still on.
+    if (!isOn(state.mode)) {
+      const next = [...document.querySelectorAll(".mode-btn")].find((b) => !b.hidden);
+      if (next) { state.mode = next.dataset.mode; save(); renderStage(); }
+    }
+    if (!isOn("noise") && !$("noise").hidden) toggleNoise(false);
+    if (!isOn("meter") && !$("meter").hidden) toggleMeter(false);
+  }
+  document.querySelectorAll("[data-feat]").forEach((c) => (c.onchange = () => {
+    const f = c.dataset.feat;
+    state.off = c.checked ? state.off.filter((x) => x !== f) : [...new Set([...state.off, f])];
+    save(); applyFeatures(); announceStage();
+    toast(`${c.parentElement.textContent.trim()}: ${c.checked ? "פעיל הערב" : "כבוי הערב"}`);
+  }));
   document.querySelectorAll(".phase-btn").forEach((b) => (b.onclick = () => {
     state.phase = b.dataset.phase;
     save(); render(); announceStage();
@@ -1597,6 +1638,8 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     return true;
   }
 
+  applyFeatures();
+
   // ---------- Events ----------
   // On the lights segment the big button opens the control desk in its own tab; keys and the clicker do nothing there.
   $("mainBtn").onclick = () => (state.mode === "lights" ? window.open(LIGHTS_URL + "#control", "_blank", "noopener") : mainAction());
@@ -1604,13 +1647,13 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   document.addEventListener("keydown", (e) => {
     if (typing()) return;
     if (noiseKey(e)) return;
-    if (e.code === "KeyN") return toggleNoise(true);
+    if (e.code === "KeyN") return isOn("noise") && toggleNoise(true);
     // Presentation clickers send PageDown/PageUp or arrow keys.
     const keys = ["Space", "Enter", "NumpadEnter", "PageDown", "PageUp", "ArrowRight", "ArrowLeft", "ArrowDown"];
     if (keys.includes(e.code) && document.activeElement.tagName !== "BUTTON") { e.preventDefault(); mainAction(); }
     const digit = e.code.match(/^(?:Digit|Numpad)([1-6])$/);
     if (digit) setMode(["trivia", "song", "shirt", "finale", "photos", "lights"][digit[1] - 1]);
-    if (e.code === "KeyM") return toggleMeter();
+    if (e.code === "KeyM") return isOn("meter") && toggleMeter();
     if (e.code === "Escape" && !$("meter").hidden) return toggleMeter(false);
     if (e.code === "Escape" && document.body.classList.contains("projection")) setProjection(false);
     if (e.code === "KeyQ") toggleQr();

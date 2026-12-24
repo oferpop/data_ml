@@ -157,15 +157,20 @@ const STAGES = {
 };
 const LINKED = { "c-whatsapp": WHATSAPP_URL, "c-facebook": FACEBOOK_URL, "c-vote": FACEBOOK_URL };
 
+// Features the band turned off tonight; a card goes when everything it leads to is off.
+let off = [];
+const CARD_FEATS = { "c-signup": ["trivia", "song", "shirt"], "c-photo": ["photos"], "c-lights": ["lights"], "c-vote": ["finale", "meter"] };
+const cardOff = (id) => CARD_FEATS[id] && CARD_FEATS[id].every((f) => off.includes(f));
+
 function show(phase, stage) {
   const p = PHASES[phase] || PHASES.before;
   $("phaseLine").textContent = p.line;
   $("phaseText").textContent = p.text;
   for (const id of ["c-thanks", "c-signup", "c-photo", "c-lights", "c-vote", "c-whatsapp", "c-facebook"]) {
-    $(id).hidden = !p.cards.includes(id) || (id in LINKED && !LINKED[id]);
+    $(id).hidden = !p.cards.includes(id) || (id in LINKED && !LINKED[id]) || cardOff(id);
   }
   const s = STAGES[stage];
-  const on = s && p.cards.includes(s.card) ? s : null;
+  const on = s && p.cards.includes(s.card) && !off.includes(stage) && !cardOff(s.card) ? s : null;
   document.querySelectorAll(".card").forEach((c) => c.classList.toggle("current", !!on && c.id === on.card));
   $("now").hidden = !on;
   if (on) {
@@ -186,6 +191,7 @@ function listen() {
       if (m.event !== "message" || m.time < latest) return;
       latest = m.time;
       const q = JSON.parse(m.message);
+      off = Array.isArray(q.off) ? q.off : [];
       show(q.phase, q.stage);
     } catch {}
   };
