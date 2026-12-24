@@ -112,7 +112,7 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
     </a>
     <a class="card" id="c-signup" href="signup-site/">
       <span class="ico">🎸</span>
-      <span><b>הרשמה להגרלות וחידון ביטלס</b><small>בוחרים שיר, ואולי זוכים לבחור את השיר הבא</small></span>
+      <span><b>נרשמים ונכנסים להופעה</b><small>פעם אחת, דקה: הגרלות, חידון ביטלס, תמונות ואורות</small></span>
       <span class="go">←</span>
     </a>
     <a class="card" id="c-photo" href="signup-site/photo.html">
@@ -195,7 +195,7 @@ let lastSent = 0;
 document.querySelectorAll("#voteGrid button").forEach((b) => (b.querySelector("span").innerHTML = `<img src="img/beatle-${b.dataset.m}.webp" alt="">`));
 function drawVote() {
   const v = beatle && myVote(beatle.r);
-  $("vote").hidden = !beatle || off.includes("beatle");
+  $("vote").hidden = !beatle || off.includes("beatle") || !joined();
   if (!beatle) return;
   document.querySelectorAll("#voteGrid button").forEach((b) => {
     b.setAttribute("aria-pressed", String(b.dataset.m === v));
@@ -223,17 +223,26 @@ let off = [];
 const CARD_FEATS = { "c-signup": ["trivia", "song", "shirt"], "c-photo": ["photos"], "c-lights": ["lights"], "c-vote": ["finale", "meter"] };
 const cardOff = (id) => CARD_FEATS[id] && CARD_FEATS[id].every((f) => off.includes(f));
 
+// Sign-up comes first: until this phone has signed up (and approved updates), the page offers only the sign-up.
+const joined = () => { try { return !!localStorage.getItem("mb-joined"); } catch { return false; } };
+const OPEN_BEFORE_JOIN = ["c-thanks", "c-facebook"];
+let lastPhase = "before", lastStage = null;
+
 function show(phase, stage) {
-  const p = PHASES[phase] || PHASES.before;
+  lastPhase = phase; lastStage = stage;
+  const p = PHASES[phase] || PHASES.before, inside = joined();
   $("phaseLine").textContent = p.line;
-  $("phaseText").textContent = p.text;
+  $("phaseText").textContent = inside ? p.text : "קודם נרשמים, פעם אחת וזה לוקח דקה. מיד אחרי ההרשמה ייפתח לכם כאן כל מה שיש בהופעה.";
   for (const id of ["c-thanks", "c-signup", "c-photo", "c-lights", "c-vote", "c-whatsapp", "c-facebook"]) {
-    $(id).hidden = !p.cards.includes(id) || (id in LINKED && !LINKED[id]) || cardOff(id);
+    const gated = inside ? id === "c-signup" : id !== "c-signup" && !OPEN_BEFORE_JOIN.includes(id);
+    $(id).hidden = gated || (id !== "c-signup" && !p.cards.includes(id)) || (id in LINKED && !LINKED[id]) || (id !== "c-signup" && cardOff(id));
   }
   const s = STAGES[stage];
   // The Beatle vote isn't tied to a phase: it is open whenever the band opens a round.
-  const on = stage === "beatle" ? (beatle && beatle.open && !off.includes("beatle") ? s : null)
-    : s && p.cards.includes(s.card) && !off.includes(stage) && !cardOff(s.card) ? s : null;
+  let on = stage === "beatle" ? (beatle && beatle.open && !off.includes("beatle") ? s : null)
+    : s && !off.includes(stage) && !cardOff(s.card) && (inside ? !$(s.card).hidden : true) ? s : null;
+  // Not signed up yet: whatever is on, the banner sends them to the sign-up.
+  if (!inside && on) on = { card: "c-signup", title: on.title, text: "נרשמים קודם, ונכנסים מיד. לחצו כאן." };
   drawVote();
   document.querySelectorAll(".card").forEach((c) => c.classList.toggle("current", !!on && c.id === on.card));
   $("now").hidden = !on;
@@ -244,6 +253,10 @@ function show(phase, stage) {
   }
 }
 show("before");
+// Back from the sign-up page (or another tab): open what's now unlocked.
+addEventListener("pageshow", () => show(lastPhase, lastStage));
+addEventListener("visibilitychange", () => { if (!document.hidden) show(lastPhase, lastStage); });
+addEventListener("storage", (e) => { if (e.key === "mb-joined") show(lastPhase, lastStage); });
 
 // since=6h: a phone that opens the page mid-show still learns the phase and the part that are on now.
 let latest = 0;

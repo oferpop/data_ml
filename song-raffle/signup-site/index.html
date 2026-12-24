@@ -101,7 +101,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
     <p id="score"></p>
     <p>תסתכלו על המסך. אולי תזכו לבחור את השיר הבא!</p>
     <a class="group" id="group" href="#" hidden>להצטרפות לקבוצת הוואטסאפ שלנו</a>
-    <a class="go" href="photo.html" style="text-decoration:none;font-size:1.6rem">📸 שליחת תמונה למסך</a>
+    <a class="go" id="toHub" href="../show.html" style="text-decoration:none;font-size:1.6rem">לכל מה שיש בהופעה ←</a>
     <p class="hint" id="groupHint" hidden>שם נעדכן על הופעות באזור שלכם. רק אנחנו כותבים בקבוצה, והמספר שלכם לא מוצג לאחרים.</p>
   </div>
 </main>
@@ -171,6 +171,8 @@ $("form").addEventListener("submit", async (e) => {
   const phoneOk = /^(\+972-?|0)5\d[- ]?\d{3}[- ]?\d{4}$/.test(f.phone), emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email);
   if (f.phone && !phoneOk) return error("מספר הטלפון לא נראה תקין. למשל: 050-1234567.");
   if (f.email && !emailOk) return error("כתובת המייל לא נראית תקינה.");
+  // Signing up opens everything else in the show, and that needs the updates consent too.
+  if (!f.updates) return error("כדי להיכנס לכל מה שיש בהופעה צריך לאשר קבלת עדכונים מאיתנו.");
   if (f.updates && !phoneOk && !emailOk) return error("לקבלת עדכונים צריך טלפון נייד או מייל.");
   error("");
   $("go").disabled = true;
@@ -181,6 +183,9 @@ $("form").addEventListener("submit", async (e) => {
     if (!out.ok) throw new Error(out.error);
     $("form").hidden = true;
     $("done").hidden = false;
+    // This phone is in: the audience page (show.html, same site) now opens everything else.
+    try { localStorage.setItem("mb-joined", JSON.stringify({ t: Date.now(), name: f.name })); } catch {}
+    if (VENUE) $("toHub").href = "../show.html?venue=" + encodeURIComponent(VENUE);
     $("score").textContent = `הניקוד שלך בחידון: ${out.score} מתוך ${DATA.quiz.length}`;
     // The updates group for the area they picked (or the general group).
     const link = (DATA.areaGroups || {})[f.area] || DATA.group;
