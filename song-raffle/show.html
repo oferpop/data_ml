@@ -59,6 +59,14 @@ h1 span { color: var(--spot); }
 .thanks { background: var(--panel); border: 1px solid var(--spot); border-radius: 16px; padding: 18px; text-align: center; display: grid; gap: 6px; }
 .thanks b { font-family: var(--font-display); font-size: 2.6rem; line-height: 1; color: var(--spot); }
 .thanks p { margin: 0; }
+.vote { display: grid; gap: 10px; background: var(--panel); border: 2px solid var(--spot); border-radius: 18px; padding: 16px; box-shadow: 0 0 40px rgba(255, 201, 74, .25); }
+.vote h2 { margin: 0; font-family: var(--font-display); font-size: 2.2rem; line-height: 1; color: var(--spot); }
+.vote p { margin: 0; color: var(--muted); }
+.vote-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vote-grid button { font: inherit; font-weight: 800; font-size: 1.25rem; color: var(--ink); background: var(--stage); border: 2px solid var(--line); border-radius: 14px; padding: 14px 8px; display: grid; gap: 4px; justify-items: center; cursor: pointer; }
+.vote-grid button span { font-size: 2rem; line-height: 1; }
+.vote-grid button[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, var(--stage)); box-shadow: 0 0 20px color-mix(in srgb, var(--c) 45%, transparent); }
+.vote-note { font-size: .95rem; color: var(--muted); min-height: 1.4em; }
 a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
 </style>
 </head>
@@ -81,6 +89,18 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
     <b>תודה שבאתם! 🎶</b>
     <p>היה ערב קסום. נתראה בהופעה הבאה!</p>
   </div>
+
+  <section class="vote" id="vote" hidden aria-labelledby="voteTitle">
+    <h2 id="voteTitle">מי הביטל שלכם? 🎤</h2>
+    <p>המנצח מקבל רצף של שירי הסולו שלו, עכשיו בהופעה!</p>
+    <div class="vote-grid" id="voteGrid">
+      <button type="button" data-m="john" style="--c:#ffc94a"><span>🎸</span>ג׳ון</button>
+      <button type="button" data-m="paul" style="--c:#ff6fae"><span>🎹</span>פול</button>
+      <button type="button" data-m="george" style="--c:#7dd3ff"><span>🪕</span>ג׳ורג׳</button>
+      <button type="button" data-m="ringo" style="--c:#9dff7a"><span>🥁</span>רינגו</button>
+    </div>
+    <div class="vote-note" id="voteNote" aria-live="polite"></div>
+  </section>
 
   <div class="cards">
     <a class="card" id="c-vote" href="#" target="_blank" rel="noopener">
@@ -153,9 +173,47 @@ const STAGES = {
   shirt: { card: "c-signup", title: "הגרלת חולצה", text: "רק מי שנרשם נכנס להגרלה. לחצו כאן להרשמה." },
   finale: { card: "c-vote", title: "בוחרים את שיר הסיום! 🗳", text: "לחצו כאן והצביעו בסקר שבראש העמוד שלנו בפייסבוק." },
   photos: { card: "c-photo", title: "קיר התמונות", text: "שלחו תמונה מההופעה, והיא תעלה למסך הגדול." },
+  beatle: { card: "vote", title: "מי הביטל שלכם? 🎤", text: "ההצבעה פתוחה! לחצו כאן ובחרו את המנצח." },
   lights: { card: "c-lights", title: "אורות הקהל מתחילים ✨", text: "לחצו כאן, הגבירו בהירות והרימו את הטלפון." },
 };
 const LINKED = { "c-whatsapp": WHATSAPP_URL, "c-facebook": FACEBOOK_URL, "c-vote": FACEBOOK_URL };
+
+// "Which Beatle?": the band opens a round from the show screen; each phone sends one vote (it may change it).
+const VOTE_TOPIC = "https://ntfy.sh/magicalband-beatle-v6k2m9q4";
+let beatle = null; // { r: round id, open }
+const myId = (() => {
+  try {
+    let id = localStorage.getItem("mb-voter");
+    if (!id) { id = crypto.getRandomValues(new Uint32Array(2)).join("-"); localStorage.setItem("mb-voter", id); }
+    return id;
+  } catch { return String(Math.random()).slice(2); }
+})();
+const myVote = (r) => { try { return localStorage.getItem("mb-vote-" + r); } catch { return null; } };
+let lastSent = 0;
+function drawVote() {
+  const v = beatle && myVote(beatle.r);
+  $("vote").hidden = !beatle || off.includes("beatle");
+  if (!beatle) return;
+  document.querySelectorAll("#voteGrid button").forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.dataset.m === v));
+    b.disabled = !beatle.open;
+  });
+  $("voteNote").textContent = !beatle.open ? "ההצבעה נסגרה! הסתכלו על המסך 👀" : v ? "ההצבעה נקלטה ✓ אפשר להחליף עד שההצבעה נסגרת" : "בוחרים אחד ולוחצים";
+}
+document.querySelectorAll("#voteGrid button").forEach((b) => (b.onclick = async () => {
+  if (!beatle || !beatle.open) return;
+  if (Date.now() - lastSent < 1500) return;
+  lastSent = Date.now();
+  const r = beatle.r;
+  try {
+    const res = await fetch(VOTE_TOPIC, { method: "POST", body: JSON.stringify({ r, m: b.dataset.m, id: myId }) });
+    if (!res.ok) throw new Error(res.status);
+    try { localStorage.setItem("mb-vote-" + r, b.dataset.m); } catch {}
+    drawVote();
+  } catch {
+    $("voteNote").textContent = "לא הצלחנו לשלוח, נסו שוב בעוד רגע";
+  }
+}));
 
 // Features the band turned off tonight; a card goes when everything it leads to is off.
 let off = [];
@@ -170,11 +228,14 @@ function show(phase, stage) {
     $(id).hidden = !p.cards.includes(id) || (id in LINKED && !LINKED[id]) || cardOff(id);
   }
   const s = STAGES[stage];
-  const on = s && p.cards.includes(s.card) && !off.includes(stage) && !cardOff(s.card) ? s : null;
+  // The Beatle vote isn't tied to a phase: it is open whenever the band opens a round.
+  const on = stage === "beatle" ? (beatle && beatle.open && !off.includes("beatle") ? s : null)
+    : s && p.cards.includes(s.card) && !off.includes(stage) && !cardOff(s.card) ? s : null;
+  drawVote();
   document.querySelectorAll(".card").forEach((c) => c.classList.toggle("current", !!on && c.id === on.card));
   $("now").hidden = !on;
   if (on) {
-    $("now").href = $(on.card).getAttribute("href");
+    $("now").href = on.card === "vote" ? "#vote" : $(on.card).getAttribute("href");
     $("nowTitle").textContent = on.title;
     $("nowText").textContent = on.text;
   }
@@ -192,6 +253,7 @@ function listen() {
       latest = m.time;
       const q = JSON.parse(m.message);
       off = Array.isArray(q.off) ? q.off : [];
+      beatle = q.beatle && typeof q.beatle.r === "number" ? { r: q.beatle.r, open: !!q.beatle.open } : null;
       show(q.phase, q.stage);
     } catch {}
   };

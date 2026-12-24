@@ -185,6 +185,25 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, label:focus-w
 .tv-count { font-family: var(--font-display); font-size: 2.4rem; line-height: 1; color: var(--spot); font-variant-numeric: tabular-nums; min-width: 1.5em; }
 
 /* Finale */
+/* "Which Beatle?" vote: four live columns, then a suspense reveal */
+.bt { display: grid; justify-items: center; gap: 2vh; width: 100%; }
+.bt-wrap { display: grid; grid-template-columns: 1fr auto; gap: 3vw; align-items: end; width: 100%; justify-content: center; }
+.bt-cols { display: flex; justify-content: center; align-items: stretch; gap: clamp(12px, 3vw, 48px); height: min(48vh, 460px); }
+.bt-col { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 10px; width: clamp(80px, 13vw, 200px); height: 100%; }
+.bt-track { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 0; width: 100%; }
+.bt-bar { flex: none; width: 76%; height: 1.5%; border-radius: 14px 14px 5px 5px; background: linear-gradient(0deg, color-mix(in srgb, var(--c) 55%, #000), var(--c)); box-shadow: 0 0 50px color-mix(in srgb, var(--c) 55%, transparent); transition: height .6s cubic-bezier(.34, 1.3, .64, 1); position: relative; }
+.bt-bar::before { content: ""; position: absolute; inset-inline: 6%; top: -7px; height: 14px; border-radius: 7px; background: #fff; box-shadow: 0 0 22px 6px rgba(255, 255, 255, .55); }
+.bt.reveal .bt-bar { transition: none; }
+.bt-pct { font-family: var(--font-display); font-size: clamp(2rem, 7vh, 4.6rem); line-height: .9; color: var(--c); font-variant-numeric: tabular-nums; margin-bottom: 1vh; }
+.bt-name { font-family: var(--font-display); font-size: clamp(1.6rem, 5vh, 3.4rem); line-height: 1; white-space: nowrap; }
+.bt-ico { font-size: clamp(1.4rem, 4vh, 2.6rem); line-height: 1; }
+.bt-col.out { opacity: .35; transition: opacity .5s; }
+.bt-col.win .bt-name::before { content: "👑 "; }
+.bt-headline { font-family: var(--font-display); font-size: clamp(2.4rem, 8vh, 5.6rem); line-height: 1; color: var(--spot); text-align: center; min-height: 1em; }
+.bt-qr { display: grid; justify-items: center; gap: 8px; color: var(--muted); text-align: center; font-size: .95rem; }
+.bt-qr .qr { background: #fff; padding: 10px; border-radius: 12px; line-height: 0; }
+.bt-qr .qr img, .bt-qr .qr canvas { width: min(170px, 18vw); height: auto; }
+@media (max-width: 760px) { .bt-wrap { grid-template-columns: 1fr; justify-items: center; } }
 .fin-list { list-style: none; margin: 0; padding: 0; width: min(780px, 100%); display: grid; gap: 10px; }
 .fin-list li {
   position: relative; overflow: hidden; display: grid; grid-template-columns: 2.2em minmax(0, 1fr) auto; align-items: center; gap: 12px;
@@ -364,6 +383,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     <button class="mode-btn" role="tab" data-mode="finale" type="button"><b>שיר הסיום</b><small>הכי מבוקש הערב<kbd>מקש 4</kbd></small></button>
     <button class="mode-btn" role="tab" data-mode="photos" type="button"><b>קיר תמונות</b><small>תמונות מהקהל<kbd>מקש 5</kbd></small></button>
     <button class="mode-btn" role="tab" data-mode="lights" type="button"><b>אורות קהל</b><small>הטלפונים נדלקים<kbd>מקש 6</kbd></small></button>
+    <button class="mode-btn" role="tab" data-mode="beatle" type="button"><b>מי הביטל שלכם?</b><small>הצבעה בטלפון<kbd>מקש 7</kbd></small></button>
   </nav>
 
   <section class="stage" id="stage" aria-live="polite">
@@ -411,6 +431,17 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
       <div class="drum" id="finWinner" hidden></div>
     </div>
 
+    <div class="view" id="viewBeatle">
+      <div class="bt" id="bt">
+        <div class="eyebrow" id="btEyebrow">מי הביטל שלכם? · המנצח מקבל רצף של שירי הסולו שלו</div>
+        <div class="bt-wrap">
+          <div class="bt-cols" id="btCols"></div>
+          <div class="bt-qr" id="btQrBox"><div class="qr" id="btQr"></div><span>סורקים ומצביעים<br>בטלפון</span></div>
+        </div>
+        <div class="bt-headline" id="btHeadline"></div>
+      </div>
+    </div>
+
     <div class="view" id="viewPhotos">
       <div class="photo-wall" id="photoWall"><img id="slideA" alt=""><img id="slideB" alt=""><div class="photo-cap" id="photoCap"></div></div>
       <div class="eyebrow" id="photoEmpty"></div>
@@ -450,6 +481,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
         <label class="toggle"><input type="checkbox" data-feat="lights"> ✨ אורות קהל</label>
         <label class="toggle"><input type="checkbox" data-feat="meter"> 📊 מד שיר הסיום</label>
         <label class="toggle"><input type="checkbox" data-feat="noise"> 👏 מד רעש</label>
+        <label class="toggle"><input type="checkbox" data-feat="beatle"> 🎤 מי הביטל שלכם?</label>
       </div>
     </section>
     <section class="panel" aria-labelledby="noiseTitle" data-feat-panel="noise">
@@ -677,6 +709,14 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   const fbEmbed = () => "https://www.facebook.com/plugins/page.php?href=" + encodeURIComponent(FB_PAGE) +
     "&tabs=timeline&width=500&height=800&small_header=true&adapt_container_width=true&hide_cover=false&show_facepile=false&locale=he_IL&t=" + Date.now();
   const STAGE_TOPIC = "https://ntfy.sh/magicalband-stage-p3n8w5r1";
+  // Phones post their "which Beatle?" vote here; the screen counts one vote per phone, the latest one wins.
+  const VOTE_TOPIC = "https://ntfy.sh/magicalband-beatle-v6k2m9q4";
+  const BEATLES = [
+    { id: "john", name: "ג׳ון", ico: "🎸", c: "#ffc94a" },
+    { id: "paul", name: "פול", ico: "🎹", c: "#ff6fae" },
+    { id: "george", name: "ג׳ורג׳", ico: "🪕", c: "#7dd3ff" },
+    { id: "ringo", name: "רינגו", ico: "🥁", c: "#9dff7a" },
+  ];
   // The band's Apps Script web app: tonight's sign-ups and photos, read directly (no publishing delay).
   const SHEET_API = "https://script.google.com/macros/s/AKfycbzAQc35ycRio8v5q58rCsQv79egDyltZy_fdMLgwCHkA-wd2mzFpVio8u_FMWcSL_hq/exec";
   const $ = (id) => document.getElementById(id);
@@ -794,6 +834,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   state.phase = state.phase || "before"; // what the audience page shows: before / during / after the show
   state.meter = state.meter || { a: "", b: "", va: 0, vb: 0, pva: 0, pvb: 0 }; // closing-song vote, typed in from Facebook
   state.off = state.off || []; // features the band turned off for tonight's show
+  state.beatle = state.beatle || { round: 0, open: false, done: false }; // "which Beatle?" vote round
   state.photoStatus = state.photoStatus || {}; // approvals of photos from the photo page, by Drive file id
   // The band's own sign-up page and its sheet's "במה" tab, so a fresh browser is connected from the start.
   // Clearing either field in the panel keeps it cleared.
@@ -1242,6 +1283,10 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
       main.textContent = "תמונה הבאה";
       main.disabled ||= air === 0;
       $("poolLine").textContent = `${air} תמונות על המסך` + (state.photoCfg.moderate && waiting ? ` · ${waiting} ממתינות לאישור` : "");
+    } else if (m === "beatle") {
+      const b = state.beatle, n = Object.keys(btVotes || {}).length;
+      main.textContent = b.open ? "סגירת ההצבעה וחשיפת המנצח" : b.done ? "סבב חדש" : "פתיחת ההצבעה";
+      $("poolLine").textContent = b.open ? `${n} הצביעו עד עכשיו · התוצאות מתעדכנות בזמן אמת` : b.done ? "המנצח נחשף · „סבב חדש” מאפס את ההצבעה" : "פותחים, והקהל מצביע בדף של ה‑QR";
     } else if (m === "finale" && FB_PAGE) {
       main.textContent = "רענון הסקר מפייסבוק";
       $("poolLine").textContent = "ההצבעה בפייסבוק · רווח או הקליקר מרעננים את העמוד ומראים את התוצאות העדכניות";
@@ -1323,12 +1368,14 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     $("viewRaffle").hidden = showQr || (m !== "song" && m !== "shirt");
     $("viewFinale").hidden = showQr || m !== "finale";
     $("viewPhotos").hidden = showQr || m !== "photos";
+    $("viewBeatle").hidden = showQr || m !== "beatle";
     $("stage").classList.toggle("photos", m === "photos" && !showQr);
     if (m === "photos" && !showQr && slideIdx < 0) nextSlideAt = 0;
     if (showQr) drawQr();
     if (m === "trivia") renderTrivia();
     if (m === "song" || m === "shirt") showRaffleIdle();
     if (m === "finale") (FB_PAGE ? renderFbVote() : renderFinale());
+    if (m === "beatle") renderBeatle();
     render();
   }
 
@@ -1455,6 +1502,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     if (state.mode === "finale") return FB_PAGE ? refreshFb() : finaleNext();
     if (state.mode === "photos") { nextSlideAt = 0; return; }
     if (state.mode === "lights") return;
+    if (state.mode === "beatle") return beatleNext();
     spin();
   }
 
@@ -1470,7 +1518,8 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
 
   // Tell the audience page (show.html) which part of the evening is on, so it can point phones there.
   function announceStage() {
-    fetch(STAGE_TOPIC, { method: "POST", body: JSON.stringify({ phase: state.phase, stage: state.mode, off: state.off }) }).catch(() => {});
+    const b = state.beatle;
+    fetch(STAGE_TOPIC, { method: "POST", body: JSON.stringify({ phase: state.phase, stage: state.mode, off: state.off, beatle: b.round ? { r: b.round, open: b.open } : null }) }).catch(() => {});
   }
 
   // ---------- Tonight's features ----------
@@ -1499,6 +1548,116 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     save(); render(); announceStage();
     toast({ before: "הטלפונים מציגים עכשיו: לפני ההופעה", during: "הטלפונים מציגים עכשיו: במהלך ההופעה", after: "הטלפונים מציגים עכשיו: אחרי ההופעה" }[state.phase]);
   }));
+
+  // ---------- "Which Beatle?" vote ----------
+  // var: the screen may render the Beatle view before this block runs.
+  var btVotes = btVotes || {}, btSource = null, btAnim = 0;
+  $("btCols").innerHTML = BEATLES.map((m) => `<div class="bt-col" id="bt-${m.id}" style="--c:${m.c}">
+      <div class="bt-track"><div class="bt-pct">0%</div><div class="bt-bar"></div></div>
+      <div class="bt-ico">${m.ico}</div><div class="bt-name">${m.name}</div></div>`).join("");
+  const btTally = () => {
+    const t = Object.fromEntries(BEATLES.map((m) => [m.id, 0]));
+    Object.values(btVotes).forEach((v) => { if (v in t) t[v]++; });
+    return t;
+  };
+  function btSet(pcts, scaleTop) {
+    const top = scaleTop || Math.max(1, ...Object.values(pcts));
+    BEATLES.forEach((m) => {
+      const col = $("bt-" + m.id), v = pcts[m.id] || 0;
+      col.querySelector(".bt-bar").style.height = Math.max(1.5, (v / top) * 72) + "%";
+      col.querySelector(".bt-pct").textContent = Math.round(v) + "%";
+    });
+  }
+  const btShares = () => {
+    const t = btTally(), n = Object.values(t).reduce((a, b) => a + b, 0);
+    return Object.fromEntries(BEATLES.map((m) => [m.id, n ? (100 * t[m.id]) / n : 0]));
+  };
+  function renderBeatle() {
+    const b = state.beatle;
+    $("btQrBox").hidden = !b.open;
+    if (b.open) {
+      const q = $("btQr"), url = qrTarget();
+      if (q.dataset.for !== url) {
+        q.innerHTML = ""; q.dataset.for = url;
+        if (window.QRCode) new QRCode(q, { text: url, width: 340, height: 340, colorDark: "#170f2b", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+        else q.textContent = url;
+      }
+    }
+    if (btAnim || !$("btCols").children.length) return;
+    document.querySelectorAll(".bt-col").forEach((c) => c.classList.remove("out", "win"));
+    if (b.done) return btFinal();
+    $("btHeadline").textContent = b.open ? "מצביעים עכשיו! 📱" : "";
+    btSet(b.open ? btShares() : {});
+  }
+  function btListen() {
+    if (btSource) { btSource.close(); btSource = null; }
+    const b = state.beatle;
+    if (!b.round) return;
+    btVotes = {};
+    btSource = new EventSource(`${VOTE_TOPIC}/sse?since=${Math.floor(b.round / 1000) - 5}`);
+    btSource.onmessage = (e) => {
+      try {
+        const msg = JSON.parse(e.data);
+        if (msg.event !== "message") return;
+        const v = JSON.parse(msg.message);
+        if (v.r !== b.round || typeof v.id !== "string" || !BEATLES.some((m) => m.id === v.m)) return;
+        // Votes that arrive after the band closed the vote don't count.
+        if (b.closedAt && msg.time * 1000 > b.closedAt) return;
+        btVotes[v.id.slice(0, 40)] = v.m;
+        if (state.mode === "beatle" && !btAnim) { if (b.open) btSet(btShares()); render(); }
+      } catch {}
+    };
+  }
+  function beatleNext() {
+    const b = state.beatle;
+    if (btAnim) return;
+    if (!b.open && !b.done) {
+      Object.assign(b, { round: Date.now(), open: true, done: false, closedAt: 0 });
+      save(); btListen(); announceStage(); renderStage();
+      toast("ההצבעה נפתחה בטלפונים");
+    } else if (b.open) {
+      Object.assign(b, { open: false, done: true, closedAt: Date.now() });
+      save(); announceStage(); render(); $("btQrBox").hidden = true; btReveal();
+    } else {
+      Object.assign(b, { round: 0, open: false, done: false, closedAt: 0 });
+      btVotes = {}; if (btSource) { btSource.close(); btSource = null; }
+      save(); announceStage(); renderStage();
+    }
+  }
+  const btOrder = () => { const sh = btShares(); return BEATLES.map((m) => m.id).sort((a, b) => sh[a] - sh[b]); };
+  function btFinal() {
+    const sh = btShares(), order = btOrder(), win = order[order.length - 1];
+    btSet(sh);
+    const any = Object.keys(btVotes).length;
+    document.querySelectorAll(".bt-col").forEach((c) => c.classList.toggle("win", any && c.id === "bt-" + win));
+    const w = BEATLES.find((m) => m.id === win);
+    $("btHeadline").textContent = any ? `הערב של ${w.name}! ${w.ico} רצף שירי הסולו שלו` : "אף אחד לא הצביע…";
+  }
+  // Suspense: all four climb together; one by one the lowest drops out while the rest keep climbing; the winner tops out.
+  function btReveal() {
+    const sh = btShares(), order = btOrder(), top = Math.max(1, ...Object.values(sh));
+    if (!Object.keys(btVotes).length || matchMedia("(prefers-reduced-motion: reduce)").matches) return btFinal();
+    $("bt").classList.add("reveal"); $("btHeadline").textContent = "ו…המנצח הוא…";
+    document.querySelectorAll(".bt-col").forEach((c) => c.classList.remove("out", "win"));
+    const run = ++btAnim, t0 = performance.now(), SEG = 1500, HOLD = 700;
+    const ease = (k) => (k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+    const levels = order.map((id) => sh[id]); // ascending
+    const step = (t) => {
+      if (run !== btAnim) return;
+      const e = t - t0, seg = Math.floor(e / (SEG + HOLD));
+      if (seg >= levels.length) {
+        btAnim = 0; $("bt").classList.remove("reveal"); btFinal(); fanfare(); confetti(); return;
+      }
+      const k = Math.min(1, (e - seg * (SEG + HOLD)) / SEG), from = seg ? levels[seg - 1] : 0, to = levels[seg];
+      const v = from + (to - from) * ease(k), cur = {};
+      order.forEach((id, i) => (cur[id] = i < seg ? sh[id] : v + (k < 1 && i >= seg ? Math.sin(e / 70 + i) * .6 : 0)));
+      btSet(cur, top);
+      order.forEach((id, i) => $("bt-" + id).classList.toggle("out", i < seg || (i === seg && k === 1 && seg < levels.length - 1)));
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  if (state.beatle.round) btListen();
 
   // ---------- Closing-song meter ----------
   // Facebook doesn't let a site read poll counts, so the band types them in; the meter animates from the last numbers.
@@ -1651,8 +1810,8 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     // Presentation clickers send PageDown/PageUp or arrow keys.
     const keys = ["Space", "Enter", "NumpadEnter", "PageDown", "PageUp", "ArrowRight", "ArrowLeft", "ArrowDown"];
     if (keys.includes(e.code) && document.activeElement.tagName !== "BUTTON") { e.preventDefault(); mainAction(); }
-    const digit = e.code.match(/^(?:Digit|Numpad)([1-6])$/);
-    if (digit) setMode(["trivia", "song", "shirt", "finale", "photos", "lights"][digit[1] - 1]);
+    const digit = e.code.match(/^(?:Digit|Numpad)([1-7])$/);
+    if (digit) setMode(["trivia", "song", "shirt", "finale", "photos", "lights", "beatle"][digit[1] - 1]);
     if (e.code === "KeyM") return isOn("meter") && toggleMeter();
     if (e.code === "Escape" && !$("meter").hidden) return toggleMeter(false);
     if (e.code === "Escape" && document.body.classList.contains("projection")) setProjection(false);
