@@ -56,16 +56,19 @@ h1 span { color: var(--spot); }
 .card .go { color: var(--spot); font-size: 1.4rem; }
 .card.current { border-color: var(--spot); box-shadow: 0 0 0 2px var(--spot); }
 .card.current small::after { content: " · עכשיו בהופעה"; color: var(--spot); font-weight: 800; }
+.thanks { background: var(--panel); border: 1px solid var(--spot); border-radius: 16px; padding: 18px; text-align: center; display: grid; gap: 6px; }
+.thanks b { font-family: var(--font-display); font-size: 2.6rem; line-height: 1; color: var(--spot); }
+.thanks p { margin: 0; }
 a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
 </style>
 </head>
 <body>
 <main>
   <div class="head">
-    <div class="eyebrow">ערב ביטלס</div>
+    <div class="eyebrow" id="phaseLine">ערב ביטלס</div>
     <h1>Magical <span>Band</span></h1>
     <p class="hint" id="venue" hidden></p>
-    <p class="hint">הכול בהופעה מתחיל כאן. שמרו את הדף פתוח: הוא מראה מה קורה עכשיו.</p>
+    <p class="hint" id="phaseText">הכול בהופעה מתחיל כאן. שמרו את הדף פתוח: הוא מראה מה קורה עכשיו.</p>
   </div>
 
   <a class="now" id="now" href="#" hidden>
@@ -73,6 +76,11 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
     <b id="nowTitle"></b>
     <span id="nowText"></span>
   </a>
+
+  <div class="thanks" id="c-thanks" hidden>
+    <b>תודה שבאתם! 🎶</b>
+    <p>היה ערב קסום. נתראה בהופעה הבאה!</p>
+  </div>
 
   <div class="cards">
     <a class="card" id="c-signup" href="signup-site/">
@@ -90,13 +98,27 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
       <span><b>אורות קהל</b><small>הטלפון שלכם נדלק יחד עם הלהקה</small></span>
       <span class="go">←</span>
     </a>
+    <a class="card" id="c-whatsapp" href="#" target="_blank" rel="noopener">
+      <span class="ico">💬</span>
+      <span><b>קבוצת הוואטסאפ שלנו</b><small>עדכונים על ההופעות הבאות</small></span>
+      <span class="go">←</span>
+    </a>
+    <a class="card" id="c-facebook" href="#" target="_blank" rel="noopener">
+      <span class="ico">👍</span>
+      <span><b>עקבו אחרינו בפייסבוק</b><small>תמונות מהערב, וההצבעה על שיר הסיום</small></span>
+      <span class="go">←</span>
+    </a>
   </div>
 </main>
 
 <script>
-// The show screen announces which part of the evening is on (the band's key 1-6) on this ntfy topic;
-// this page only listens. A message can only highlight one of the cards below.
+// The show screen announces the phase of the evening (before / during / after, chosen by the band) and the part
+// that is on (keys 1-6) on this ntfy topic; this page only listens. A message can only pick among the cards
+// below: every link is fixed here, so nobody can slip a link to the audience through the topic.
 const STAGE_TOPIC = "https://ntfy.sh/magicalband-stage-p3n8w5r1";
+// The band's links for after the show. A card with no link stays hidden.
+const WHATSAPP_URL = "";
+const FACEBOOK_URL = "";
 const $ = (id) => document.getElementById(id);
 
 // Tonight's venue travels from the QR to the sign-up, so every sign-up is filed under tonight's show.
@@ -106,8 +128,20 @@ if (venue) {
   $("venue").hidden = false;
   $("c-signup").href = "signup-site/?venue=" + encodeURIComponent(venue);
 }
+if (WHATSAPP_URL) $("c-whatsapp").href = WHATSAPP_URL;
+if (FACEBOOK_URL) $("c-facebook").href = FACEBOOK_URL;
 
-// What each part of the show asks the audience to do.
+// Which cards each phase opens.
+const PHASES = {
+  before: { line: "ערב ביטלס · ההופעה עוד רגע מתחילה", text: "נרשמים, עונים על החידון ושולחים תמונה. שמרו את הדף פתוח: הוא יראה לכם מה קורה בהופעה.",
+    cards: ["c-signup", "c-photo"] },
+  during: { line: "ערב ביטלס · ההופעה התחילה!", text: "שלחו תמונות מההופעה, והדליקו את הטלפון כשהלהקה קוראת לכם.",
+    cards: ["c-photo", "c-lights"] },
+  after: { line: "ערב ביטלס · תודה שבאתם", text: "רוצים לדעת מתי ההופעה הבאה באזור שלכם?",
+    cards: ["c-thanks", "c-whatsapp", "c-facebook"] },
+};
+
+// What each part of the show asks the audience to do (only when its card is open in this phase).
 const STAGES = {
   trivia: { card: "c-signup", title: "חידון ביטלס", text: "נרשמים ועונים על החידון בטלפון. המובילים עולים למסך!" },
   song: { card: "c-signup", title: "הגרלת שיר", text: "עוד לא נרשמתם? נרשמים עכשיו ונכנסים להגרלה." },
@@ -116,18 +150,28 @@ const STAGES = {
   photos: { card: "c-photo", title: "קיר התמונות", text: "שלחו תמונה מההופעה, והיא תעלה למסך הגדול." },
   lights: { card: "c-lights", title: "אורות הקהל מתחילים ✨", text: "לחצו כאן, הגבירו בהירות והרימו את הטלפון." },
 };
+const LINKED = { "c-whatsapp": WHATSAPP_URL, "c-facebook": FACEBOOK_URL };
 
-function show(stage) {
+function show(phase, stage) {
+  const p = PHASES[phase] || PHASES.before;
+  $("phaseLine").textContent = p.line;
+  $("phaseText").textContent = p.text;
+  for (const id of ["c-thanks", "c-signup", "c-photo", "c-lights", "c-whatsapp", "c-facebook"]) {
+    $(id).hidden = !p.cards.includes(id) || (id in LINKED && !LINKED[id]);
+  }
   const s = STAGES[stage];
-  if (!s) return;
-  document.querySelectorAll(".card").forEach((c) => c.classList.toggle("current", c.id === s.card));
-  $("now").href = $(s.card).getAttribute("href");
-  $("nowTitle").textContent = s.title;
-  $("nowText").textContent = s.text;
-  $("now").hidden = false;
+  const on = s && p.cards.includes(s.card) ? s : null;
+  document.querySelectorAll(".card").forEach((c) => c.classList.toggle("current", !!on && c.id === on.card));
+  $("now").hidden = !on;
+  if (on) {
+    $("now").href = $(on.card).getAttribute("href");
+    $("nowTitle").textContent = on.title;
+    $("nowText").textContent = on.text;
+  }
 }
+show("before");
 
-// since=6h: a phone that opens the page mid-show still learns the part that is on now.
+// since=6h: a phone that opens the page mid-show still learns the phase and the part that are on now.
 let latest = 0;
 function listen() {
   const es = new EventSource(STAGE_TOPIC + "/sse?since=6h");
@@ -136,7 +180,8 @@ function listen() {
       const m = JSON.parse(e.data);
       if (m.event !== "message" || m.time < latest) return;
       latest = m.time;
-      show(JSON.parse(m.message).stage);
+      const q = JSON.parse(m.message);
+      show(q.phase, q.stage);
     } catch {}
   };
 }
