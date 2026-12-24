@@ -723,7 +723,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
 // (the same one the audience-lights desk uses), so a wrong password simply fails to decrypt; the password is not in the page.
 (() => {
   const LOCKED = {"salt": "AJpOmrZpQMCjpDjW5CGdpA==", "iv": "7ibKPmVo0ekATbzM", "ct": "UcHo6dUSksO1iwj+T42j4M9tcUP9/dBeRdc6x0LyUDeCzkXp7xWggRV5Y1uERUGTriawT2MhI0recDbverwZ5dhTyIyZHNcbhiMp3P6UZ+poCR/PyztJa1Z37szKmL0NIH18lwuAo3asYjR7n++pzelp+pePH7t+3iZZIttE3sDl4xk9mg0Z6El8YboUFS9eCldyny62OMs3FOsB7iI+M18Eh4HJlx9XCHNn8BkrGbcu8n6FaNyfGcRLv8I0+5jm"};
-  const STORE = "show-admin-pass";
+  const STORE = "mb-admin-pass"; // shared with the audience-lights desk: one login for both
   const lock = document.getElementById("adminLock");
   const b64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
   async function check(pw) {
@@ -737,6 +737,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   window.addEventListener("keyup", block, true);
   const open = () => { document.body.classList.add("unlocked"); lock.hidden = true; };
   window.adminLogout = () => { try { localStorage.removeItem(STORE); } catch {} location.reload(); };
+  try { const old = localStorage.getItem("show-admin-pass"); if (old && !localStorage.getItem(STORE)) localStorage.setItem(STORE, old); localStorage.removeItem("show-admin-pass"); localStorage.removeItem("lights-admin-pass"); } catch {}
   let saved = null; try { saved = localStorage.getItem(STORE); } catch {}
   if (saved) { lock.classList.add("checking"); check(saved).then(open, () => { try { localStorage.removeItem(STORE); } catch {} }).finally(() => lock.classList.remove("checking")); }
   else setTimeout(() => document.getElementById("adminLockPass").focus(), 50);

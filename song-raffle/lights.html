@@ -265,8 +265,8 @@ kbd{border:1px solid var(--line);border-radius:4px;padding:0 5px;font:inherit;fo
   const audienceUrl = location.href.split("#")[0];
 
   // The password unlocks the signing key stored above; neither ever leaves this computer.
-  const KEY_STORE = "lights-admin-pass";
-  try { localStorage.removeItem("lights-admin-code"); } catch {}
+  const KEY_STORE = "mb-admin-pass"; // shared with the show screen: one login for both
+  try { localStorage.removeItem("lights-admin-code"); const old = localStorage.getItem("lights-admin-pass"); if (old && !localStorage.getItem(KEY_STORE)) localStorage.setItem(KEY_STORE, old); localStorage.removeItem("lights-admin-pass"); } catch {}
   let signKey = null;
   async function useCode(pw) {
     const L = ADMIN_KEY_LOCKED;
