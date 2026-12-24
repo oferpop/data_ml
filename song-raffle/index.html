@@ -197,8 +197,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, label:focus-w
 .bt-pct { font-family: var(--font-display); font-size: clamp(2rem, 7vh, 4.6rem); line-height: .9; color: var(--c); font-variant-numeric: tabular-nums; margin-bottom: 1vh; }
 .bt-name { font-family: var(--font-display); font-size: clamp(1.6rem, 5vh, 3.4rem); line-height: 1; white-space: nowrap; }
 .bt-ico { font-size: clamp(1.4rem, 4vh, 2.6rem); line-height: 1; height: clamp(80px, 19vh, 200px); display: flex; align-items: flex-end; justify-content: center; }
-.bt-ico svg { height: 100%; width: auto; max-width: 100%; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--c) 60%, transparent)); }
-.bt-col.out .bt-ico svg { filter: grayscale(1); }
+.bt-ico img { height: 100%; width: auto; max-width: 112%; object-fit: contain; filter: drop-shadow(0 0 14px color-mix(in srgb, var(--c) 55%, transparent)); }
+.bt-col.out .bt-ico img { filter: grayscale(1); }
 .bt-inst { color: var(--muted); font-size: clamp(.8rem, 2vh, 1.2rem); font-weight: 600; text-align: center; line-height: 1.25; margin-top: -4px; min-height: 2.5em; }
 .bt-inst bdi { white-space: nowrap; font-size: .88em; }
 .bt-col.out { opacity: .35; transition: opacity .5s; }
@@ -696,7 +696,6 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
 <button class="proj-exit" id="projExit" type="button">יציאה ממצב הקרנה (Esc)</button>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="instruments.js"></script>
 <script>
 (() => {
   const KEY = "song-raffle-v1";
@@ -718,10 +717,10 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   const VOTE_TOPIC = "https://ntfy.sh/magicalband-beatle-v6k2m9q4";
   const BEATLES = [
     // The instruments each one played in the band.
-    { id: "john", name: "ג׳ון", ico: "🎸", inst: "גיטרה ריתם", model: "Epiphone Casino", c: "#ffc94a" },
-    { id: "paul", name: "פול", ico: "🎸", inst: "בס", model: "Höfner 500/1", c: "#ff6fae" },
-    { id: "george", name: "ג׳ורג׳", ico: "🎸", inst: "גיטרה סולו", model: "Gretsch Country Gentleman", c: "#7dd3ff" },
-    { id: "ringo", name: "רינגו", ico: "🥁", inst: "תופים", model: "Ludwig", c: "#9dff7a" },
+    { id: "john", name: "ג׳ון", ico: "🎸", inst: "גיטרה ריתם", model: "Epiphone Casino", c: "#f2b215" },
+    { id: "paul", name: "פול", ico: "🎸", inst: "בס", model: "Höfner 500/1", c: "#7fc24a" },
+    { id: "george", name: "ג׳ורג׳", ico: "🎸", inst: "גיטרה סולו", model: "Gretsch Country Gentleman", c: "#3fb3c6" },
+    { id: "ringo", name: "רינגו", ico: "🥁", inst: "תופים", model: "Ludwig", c: "#e2512b" },
   ];
   // The band's Apps Script web app: tonight's sign-ups and photos, read directly (no publishing delay).
   const SHEET_API = "https://script.google.com/macros/s/AKfycbzAQc35ycRio8v5q58rCsQv79egDyltZy_fdMLgwCHkA-wd2mzFpVio8u_FMWcSL_hq/exec";
@@ -1560,7 +1559,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   var btVotes = btVotes || {}, btSource = null, btAnim = 0;
   $("btCols").innerHTML = BEATLES.map((m) => `<div class="bt-col" id="bt-${m.id}" style="--c:${m.c}">
       <div class="bt-track"><div class="bt-pct">0%</div><div class="bt-bar"></div></div>
-      <div class="bt-ico">${(window.BEATLE_INSTRUMENTS || {})[m.id] || m.ico}</div><div class="bt-name">${m.name}</div><div class="bt-inst">${m.inst}<br><bdi dir="ltr">${m.model}</bdi></div></div>`).join("");
+      <div class="bt-ico"><img src="img/beatle-${m.id}.webp" alt="" loading="eager"></div><div class="bt-name">${m.name}</div><div class="bt-inst">${m.inst}<br><bdi dir="ltr">${m.model}</bdi></div></div>`).join("");
   const btTally = () => {
     const t = Object.fromEntries(BEATLES.map((m) => [m.id, 0]));
     Object.values(btVotes).forEach((v) => { if (v in t) t[v]++; });
