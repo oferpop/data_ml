@@ -365,6 +365,19 @@ body.projection .stage.photos { padding: 0; }
 body.projection .photo-wall { width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; }
 body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .drum.winner { animation: none; } .tv-bar, .fin-list .bar { transition: none; } }
+
+/* Admin lock screen */
+.admin-lock { position: fixed; inset: 0; z-index: 99999; display: grid; place-items: center; padding: 20px;
+  background: radial-gradient(ellipse at 50% 30%, var(--curtain), var(--stage) 70%); }
+.admin-lock[hidden] { display: none; }
+.admin-lock.checking .admin-lock-box { visibility: hidden; }
+.admin-lock-box { width: min(380px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px 24px; text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.admin-lock-ico { font-size: 2.4rem; }
+.admin-lock-box h2 { font-family: var(--font-display); font-size: 2.4rem; margin: 4px 0 6px; color: var(--spot); }
+.admin-lock-box p { color: var(--muted); margin: 0 0 16px; font-size: .95rem; }
+.admin-lock-box input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--stage); color: var(--ink); font: inherit; font-size: 1.1rem; }
+.admin-lock-box button { width: 100%; margin-top: 10px; padding: 12px; border: 0; border-radius: 10px; background: var(--spot); color: var(--spot-ink); font: inherit; font-weight: 800; font-size: 1.1rem; cursor: pointer; }
+.admin-lock-msg { min-height: 1.4em; margin-top: 10px; color: var(--danger); }
 </style>
 
 <div class="wrap">
@@ -474,7 +487,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
 
   <div class="panels">
     <section class="panel" aria-labelledby="featTitle">
-      <h2 id="featTitle">מה יש בהופעה הערב <small id="featCount"></small></h2>
+      <h2 id="featTitle">מה יש בהופעה הערב <small id="featCount"></small> <button class="btn small" type="button" onclick="adminLogout()" style="float:inline-end;font-size:.8rem">🔒 יציאה מאדמין</button></h2>
       <p class="hint">מסמנים מה משתתף בהופעה הזאת. מה שלא מסומן נעלם מהלשוניות ומהמקשים, וגם מהטלפונים של הקהל. אפשר לשנות בכל רגע, גם באמצע ההופעה.</p>
       <div class="feat-grid" id="featGrid">
         <label class="toggle"><input type="checkbox" data-feat="trivia"> 🧠 חידון ביטלס</label>
@@ -692,9 +705,50 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   <div class="noise-leds" id="noiseLeds"></div>
   <div class="noise-word" id="noiseWord"></div>
 </div>
+<div class="admin-lock" id="adminLock">
+  <form class="admin-lock-box" id="adminLockForm" autocomplete="off">
+    <div class="admin-lock-ico">🔒</div>
+    <h2>כניסת אדמין</h2>
+    <p>מסך ההופעה מיועד לאדמין בלבד. מקלידים את הסיסמה פעם אחת, והמחשב הזה זוכר אותה.</p>
+    <input type="password" id="adminLockPass" placeholder="סיסמת האדמין" autocomplete="current-password" dir="ltr">
+    <button type="submit" id="adminLockBtn">כניסה</button>
+    <div class="admin-lock-msg" id="adminLockMsg"></div>
+  </form>
+</div>
 <div class="toast" id="toast" hidden></div>
 <button class="proj-exit" id="projExit" type="button">יציאה ממצב הקרנה (Esc)</button>
 
+<script>
+// ---- Admin lock: the show screen opens only with the admin password. The password unlocks the band's signing key
+// (the same one the audience-lights desk uses), so a wrong password simply fails to decrypt; the password is not in the page.
+(() => {
+  const LOCKED = {"salt": "AJpOmrZpQMCjpDjW5CGdpA==", "iv": "7ibKPmVo0ekATbzM", "ct": "UcHo6dUSksO1iwj+T42j4M9tcUP9/dBeRdc6x0LyUDeCzkXp7xWggRV5Y1uERUGTriawT2MhI0recDbverwZ5dhTyIyZHNcbhiMp3P6UZ+poCR/PyztJa1Z37szKmL0NIH18lwuAo3asYjR7n++pzelp+pePH7t+3iZZIttE3sDl4xk9mg0Z6El8YboUFS9eCldyny62OMs3FOsB7iI+M18Eh4HJlx9XCHNn8BkrGbcu8n6FaNyfGcRLv8I0+5jm"};
+  const STORE = "show-admin-pass";
+  const lock = document.getElementById("adminLock");
+  const b64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+  async function check(pw) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+    const aes = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(LOCKED.salt), iterations: 600000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(LOCKED.iv) }, aes, b64(LOCKED.ct)); // throws on a wrong password
+  }
+  // While locked, no key reaches the show (Space, digits, M, N…).
+  const block = (e) => { if (!document.body.classList.contains("unlocked") && !lock.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); } };
+  window.addEventListener("keydown", block, true);
+  window.addEventListener("keyup", block, true);
+  const open = () => { document.body.classList.add("unlocked"); lock.hidden = true; };
+  window.adminLogout = () => { try { localStorage.removeItem(STORE); } catch {} location.reload(); };
+  let saved = null; try { saved = localStorage.getItem(STORE); } catch {}
+  if (saved) { lock.classList.add("checking"); check(saved).then(open, () => { try { localStorage.removeItem(STORE); } catch {} }).finally(() => lock.classList.remove("checking")); }
+  else setTimeout(() => document.getElementById("adminLockPass").focus(), 50);
+  document.getElementById("adminLockForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const pw = document.getElementById("adminLockPass").value, msg = document.getElementById("adminLockMsg");
+    msg.textContent = "בודק…";
+    try { await check(pw); try { localStorage.setItem(STORE, pw); } catch {} msg.textContent = ""; open(); }
+    catch { msg.textContent = "הסיסמה לא נכונה."; document.getElementById("adminLockPass").select(); }
+  });
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 (() => {
