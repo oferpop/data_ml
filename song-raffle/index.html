@@ -190,13 +190,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, label:focus-w
 .bt-wrap { display: grid; grid-template-columns: 1fr auto; gap: 3vw; align-items: end; width: 100%; justify-content: center; }
 .bt-cols { display: flex; justify-content: center; align-items: stretch; gap: clamp(8px, 1.6vw, 28px); height: min(62vh, 620px); }
 .bt-col { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 10px; width: clamp(120px, 16vw, 280px); height: 100%; }
-.bt-track { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 0; width: 100%; }
-.bt-bar { flex: none; width: 74%; height: 1.5%; margin-bottom: calc(clamp(90px, 22vh, 230px) * -.4); z-index: 0; border-radius: 14px 14px 5px 5px; background: linear-gradient(0deg, color-mix(in srgb, var(--c) 55%, #000), var(--c)); box-shadow: 0 0 50px color-mix(in srgb, var(--c) 55%, transparent); transition: height .6s cubic-bezier(.34, 1.3, .64, 1); position: relative; }
+.bt-track { --ih: clamp(90px, 22vh, 230px); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 0; width: 100%; }
+.bt-bar { flex: none; width: 74%; height: calc(var(--ih) + 1.5%); margin-bottom: calc(-1 * var(--ih)); z-index: 0; border-radius: 14px 14px 10px 10px; background: linear-gradient(0deg, color-mix(in srgb, var(--c) 55%, #000), var(--c)); box-shadow: 0 0 50px color-mix(in srgb, var(--c) 55%, transparent); transition: height .6s cubic-bezier(.34, 1.3, .64, 1); position: relative; }
 .bt-bar::before { content: ""; position: absolute; inset-inline: 6%; top: -7px; height: 14px; border-radius: 7px; background: #fff; box-shadow: 0 0 22px 6px rgba(255, 255, 255, .55); }
 .bt.reveal .bt-bar { transition: none; }
 .bt-pct { font-family: var(--font-display); font-size: clamp(2rem, 7vh, 4.6rem); line-height: .9; color: var(--c); font-variant-numeric: tabular-nums; margin-bottom: 1vh; }
 .bt-name { font-family: var(--font-display); font-size: clamp(1.6rem, 5vh, 3.4rem); line-height: 1; white-space: nowrap; }
-.bt-ico { position: relative; z-index: 1; flex: none; line-height: 1; height: clamp(90px, 22vh, 230px); width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.bt-ico { position: relative; z-index: 1; flex: none; line-height: 1; height: var(--ih); width: 100%; padding-bottom: 12px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; }
 .bt-ico img { height: 100%; width: auto; max-width: 118%; object-fit: contain; filter: drop-shadow(0 6px 16px rgba(0, 0, 0, .7)) drop-shadow(0 0 18px color-mix(in srgb, var(--c) 40%, transparent)); }
 .bt-col.out .bt-ico img { filter: grayscale(1); }
 .bt-inst { color: var(--muted); font-size: clamp(.8rem, 2vh, 1.2rem); font-weight: 600; text-align: center; line-height: 1.25; margin-top: -4px; min-height: 2.5em; }
@@ -1569,7 +1569,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     const top = scaleTop || Math.max(1, ...Object.values(pcts));
     BEATLES.forEach((m) => {
       const col = $("bt-" + m.id), v = pcts[m.id] || 0;
-      col.querySelector(".bt-bar").style.height = Math.max(1.5, (v / top) * 56) + "%";
+      col.querySelector(".bt-bar").style.height = `calc(var(--ih) + ${Math.max(1.5, (v / top) * 40)}%)`;
       col.querySelector(".bt-pct").textContent = Math.round(v) + "%";
     });
   }
