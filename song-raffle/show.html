@@ -64,7 +64,8 @@ h1 span { color: var(--spot); }
 .vote p { margin: 0; color: var(--muted); }
 .vote-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .vote-grid button { font: inherit; font-weight: 800; font-size: 1.25rem; color: var(--ink); background: var(--stage); border: 2px solid var(--line); border-radius: 14px; padding: 14px 8px; display: grid; gap: 4px; justify-items: center; cursor: pointer; }
-.vote-grid button span { font-size: 2rem; line-height: 1; }
+.vote-grid button span { font-size: 2rem; line-height: 1; height: 64px; display: flex; align-items: flex-end; }
+.vote-grid button span svg { height: 100%; width: auto; }
 .vote-grid button small { font-size: .85rem; font-weight: 600; color: var(--muted); }
 .vote-grid button[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, var(--stage)); box-shadow: 0 0 20px color-mix(in srgb, var(--c) 45%, transparent); }
 .vote-note { font-size: .95rem; color: var(--muted); min-height: 1.4em; }
@@ -137,6 +138,7 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
   </div>
 </main>
 
+<script src="instruments.js"></script>
 <script>
 // The show screen announces the phase of the evening (before / during / after, chosen by the band) and the part
 // that is on (keys 1-6) on this ntfy topic; this page only listens. A message can only pick among the cards
@@ -191,6 +193,7 @@ const myId = (() => {
 })();
 const myVote = (r) => { try { return localStorage.getItem("mb-vote-" + r); } catch { return null; } };
 let lastSent = 0;
+if (window.BEATLE_INSTRUMENTS) document.querySelectorAll("#voteGrid button").forEach((b) => (b.querySelector("span").innerHTML = BEATLE_INSTRUMENTS[b.dataset.m]));
 function drawVote() {
   const v = beatle && myVote(beatle.r);
   $("vote").hidden = !beatle || off.includes("beatle");
