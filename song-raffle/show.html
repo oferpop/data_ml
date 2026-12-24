@@ -98,6 +98,11 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
       <span><b>אורות קהל</b><small>הטלפון שלכם נדלק יחד עם הלהקה</small></span>
       <span class="go">←</span>
     </a>
+    <a class="card" id="c-vote" href="#" target="_blank" rel="noopener">
+      <span class="ico">🗳</span>
+      <span><b>בוחרים את שיר הסיום</b><small>ההצבעה בראש העמוד שלנו בפייסבוק</small></span>
+      <span class="go">←</span>
+    </a>
     <a class="card" id="c-whatsapp" href="#" target="_blank" rel="noopener">
       <span class="ico">💬</span>
       <span><b>קבוצת הוואטסאפ שלנו</b><small>עדכונים על ההופעות הבאות</small></span>
@@ -118,7 +123,7 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
 const STAGE_TOPIC = "https://ntfy.sh/magicalband-stage-p3n8w5r1";
 // The band's links for after the show. A card with no link stays hidden.
 const WHATSAPP_URL = "";
-const FACEBOOK_URL = "https://www.facebook.com/share/1RAwJbaGY2/";
+const FACEBOOK_URL = "https://www.facebook.com/MagicalBandBeatlemania/";
 const $ = (id) => document.getElementById(id);
 
 // Tonight's venue travels from the QR to the sign-up, so every sign-up is filed under tonight's show.
@@ -129,14 +134,14 @@ if (venue) {
   $("c-signup").href = "signup-site/?venue=" + encodeURIComponent(venue);
 }
 if (WHATSAPP_URL) $("c-whatsapp").href = WHATSAPP_URL;
-if (FACEBOOK_URL) $("c-facebook").href = FACEBOOK_URL;
+if (FACEBOOK_URL) { $("c-facebook").href = FACEBOOK_URL; $("c-vote").href = FACEBOOK_URL; }
 
 // Which cards each phase opens.
 const PHASES = {
   before: { line: "ערב ביטלס · ההופעה עוד רגע מתחילה", text: "נרשמים, עונים על החידון ושולחים תמונה. שמרו את הדף פתוח: הוא יראה לכם מה קורה בהופעה.",
     cards: ["c-signup", "c-photo"] },
   during: { line: "ערב ביטלס · ההופעה התחילה!", text: "שלחו תמונות מההופעה, והדליקו את הטלפון כשהלהקה קוראת לכם.",
-    cards: ["c-photo", "c-lights"] },
+    cards: ["c-photo", "c-lights", "c-vote"] },
   after: { line: "ערב ביטלס · תודה שבאתם", text: "רוצים לדעת מתי ההופעה הבאה באזור שלכם?",
     cards: ["c-thanks", "c-whatsapp", "c-facebook"] },
 };
@@ -146,19 +151,21 @@ const STAGES = {
   trivia: { card: "c-signup", title: "חידון ביטלס", text: "נרשמים ועונים על החידון בטלפון. המובילים עולים למסך!" },
   song: { card: "c-signup", title: "הגרלת שיר", text: "עוד לא נרשמתם? נרשמים עכשיו ונכנסים להגרלה." },
   shirt: { card: "c-signup", title: "הגרלת חולצה", text: "רק מי שנרשם נכנס להגרלה. לחצו כאן להרשמה." },
-  finale: { card: "c-signup", title: "שיר הסיום", text: "השירים הכי מבוקשים הערב נחשפים על המסך." },
+  finale: { card: "c-vote", title: "בוחרים את שיר הסיום! 🗳", text: "לחצו כאן והצביעו בסקר שבראש העמוד שלנו בפייסבוק." },
   photos: { card: "c-photo", title: "קיר התמונות", text: "שלחו תמונה מההופעה, והיא תעלה למסך הגדול." },
   lights: { card: "c-lights", title: "אורות הקהל מתחילים ✨", text: "לחצו כאן, הגבירו בהירות והרימו את הטלפון." },
 };
-const LINKED = { "c-whatsapp": WHATSAPP_URL, "c-facebook": FACEBOOK_URL };
+const LINKED = { "c-whatsapp": WHATSAPP_URL, "c-facebook": FACEBOOK_URL, "c-vote": FACEBOOK_URL };
 
 function show(phase, stage) {
   const p = PHASES[phase] || PHASES.before;
   $("phaseLine").textContent = p.line;
   $("phaseText").textContent = p.text;
-  for (const id of ["c-thanks", "c-signup", "c-photo", "c-lights", "c-whatsapp", "c-facebook"]) {
+  for (const id of ["c-thanks", "c-signup", "c-photo", "c-lights", "c-vote", "c-whatsapp", "c-facebook"]) {
     $(id).hidden = !p.cards.includes(id) || (id in LINKED && !LINKED[id]);
   }
+  // The vote opens only when the band brings up the closing song (key 4).
+  if (stage !== "finale") $("c-vote").hidden = true;
   const s = STAGES[stage];
   const on = s && p.cards.includes(s.card) ? s : null;
   document.querySelectorAll(".card").forEach((c) => c.classList.toggle("current", !!on && c.id === on.card));

@@ -158,6 +158,17 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, label:focus-w
 .join-title { font-family: var(--font-display); font-size: clamp(2rem, 7vw, 3.4rem); line-height: 1; color: var(--spot); }
 .join-link { color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; direction: ltr; }
 
+/* Closing-song vote on the band's Facebook page: the page itself next to the evening's QR */
+.fb-vote { display: grid; justify-items: center; gap: 12px; width: 100%; }
+.fb-grid { display: grid; grid-template-columns: minmax(0, 500px) auto; gap: 28px; align-items: center; justify-content: center; width: 100%; }
+@media (max-width: 760px) { .fb-grid { grid-template-columns: 1fr; justify-items: center; } }
+#fbFrame { width: 500px; max-width: 100%; height: 60vh; min-height: 420px; border: 0; border-radius: 12px; background: #fff; }
+.fb-side { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.fb-side .qr { background: #ffffff; padding: 12px; border-radius: 14px; line-height: 0; }
+.fb-side .qr img, .fb-side .qr canvas { width: min(220px, 50vw); height: auto; }
+.fb-side p { margin: 0; color: var(--muted); max-width: 16em; }
+body.projection #fbFrame { height: 78vh; }
+
 /* ---------- Panels ---------- */
 .panels { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; align-items: start; }
 .panels > .wide { grid-column: 1 / -1; }
@@ -337,7 +348,18 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     </div>
 
     <div class="view" id="viewFinale">
-      <div class="eyebrow">שיר הסיום · השירים הכי מבוקשים הערב</div>
+      <div class="fb-vote" id="fbVote" hidden>
+        <div class="join-title">בוחרים את שיר הסיום! 🗳</div>
+        <div class="eyebrow">ההצבעה בעמוד הפייסבוק שלנו · הסקר בראש העמוד</div>
+        <div class="fb-grid">
+          <iframe id="fbFrame" title="עמוד הפייסבוק של Magical Band"></iframe>
+          <div class="fb-side">
+            <div class="qr" id="fbQr"></div>
+            <p>סורקים ← „שיר הסיום” ← מצביעים בפייסבוק</p>
+          </div>
+        </div>
+      </div>
+      <div class="eyebrow" id="finEyebrow">שיר הסיום · השירים הכי מבוקשים הערב</div>
       <ol class="fin-list" id="finList"></ol>
       <div class="drum" id="finWinner" hidden></div>
     </div>
@@ -543,6 +565,11 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   const LIGHTS_URL = "https://oferpop.github.io/data_ml/song-raffle/lights.html";
   // One page for the whole evening: every QR on the screen leads here, and it highlights the part that is on now.
   const HUB_URL = "https://oferpop.github.io/data_ml/song-raffle/show.html";
+  // The closing-song vote is a poll on the band's Facebook page (shared there from the group). Key 4 shows the
+  // page itself; leave FB_PAGE empty to go back to choosing the closing song from the sign-up requests.
+  const FB_PAGE = "https://www.facebook.com/MagicalBandBeatlemania/";
+  const fbEmbed = () => "https://www.facebook.com/plugins/page.php?href=" + encodeURIComponent(FB_PAGE) +
+    "&tabs=timeline&width=500&height=800&small_header=true&adapt_container_width=true&hide_cover=false&show_facepile=false&locale=he_IL&t=" + Date.now();
   const STAGE_TOPIC = "https://ntfy.sh/magicalband-stage-p3n8w5r1";
   // The band's Apps Script web app: tonight's sign-ups and photos, read directly (no publishing delay).
   const SHEET_API = "https://script.google.com/macros/s/AKfycbzAQc35ycRio8v5q58rCsQv79egDyltZy_fdMLgwCHkA-wd2mzFpVio8u_FMWcSL_hq/exec";
@@ -1013,6 +1040,25 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     render();
   }
 
+  // ---------- Closing song on Facebook ----------
+  function renderFbVote() {
+    $("fbVote").hidden = false;
+    ["finEyebrow", "finList", "finWinner"].forEach((id) => ($(id).hidden = true));
+    if (!$("fbFrame").src) $("fbFrame").src = fbEmbed();
+    const q = $("fbQr"), url = qrTarget();
+    if (q.dataset.for !== url) {
+      q.innerHTML = "";
+      q.dataset.for = url;
+      if (window.QRCode) new QRCode(q, { text: url, width: 440, height: 440, colorDark: "#170f2b", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+      else q.textContent = url;
+    }
+  }
+  // Facebook doesn't push poll counts to embeds, so the page is reloaded to show the latest votes.
+  function refreshFb() {
+    $("fbFrame").src = fbEmbed();
+    toast("העמוד מפייסבוק נטען מחדש");
+  }
+
   // ---------- Rendering ----------
   function chip(p, won) {
     const el = document.createElement("span");
@@ -1088,6 +1134,9 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
       main.textContent = "תמונה הבאה";
       main.disabled ||= air === 0;
       $("poolLine").textContent = `${air} תמונות על המסך` + (state.photoCfg.moderate && waiting ? ` · ${waiting} ממתינות לאישור` : "");
+    } else if (m === "finale" && FB_PAGE) {
+      main.textContent = "רענון הסקר מפייסבוק";
+      $("poolLine").textContent = "ההצבעה בפייסבוק · רווח או הקליקר מרעננים את העמוד ומראים את התוצאות העדכניות";
     } else {
       const r = fin.ranking.length ? fin.ranking : ranking();
       const ord = ["הראשון", "השני", "השלישי", "הרביעי", "החמישי"];
@@ -1171,7 +1220,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     if (showQr) drawQr();
     if (m === "trivia") renderTrivia();
     if (m === "song" || m === "shirt") showRaffleIdle();
-    if (m === "finale") renderFinale();
+    if (m === "finale") (FB_PAGE ? renderFbVote() : renderFinale());
     render();
   }
 
@@ -1295,7 +1344,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   function mainAction() {
     if (spinning) return;
     if (state.mode === "trivia") return tvAdvance();
-    if (state.mode === "finale") return finaleNext();
+    if (state.mode === "finale") return FB_PAGE ? refreshFb() : finaleNext();
     if (state.mode === "photos") { nextSlideAt = 0; return; }
     if (state.mode === "lights") return;
     spin();
