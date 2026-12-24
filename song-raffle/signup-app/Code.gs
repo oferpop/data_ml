@@ -179,6 +179,8 @@ function sheetId() {
 function pageConfig(venue) {
   return {
     artist: ARTIST, contact: CONTACT, group: GROUP_LINK, areaGroups: AREA_GROUPS, venue, areas: AREAS, songs: SONGS,
+    // The public page no longer asks for a song or an area; the raffle winner picks the song on the night.
+    noSongArea: true,
     quiz: QUIZ.map(({ q, right, wrong }) => ({ q, choices: shuffle([right, ...wrong]) })),
   };
 }
@@ -204,7 +206,8 @@ function doGet(e) {
 function register(f) {
   const text = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
   const name = text(f.name, 30), song = text(f.song, 80), city = text(f.city, 40), area = text(f.area, 40), venue = text(f.venue, 60);
-  if (!name || !SONGS.includes(song) || !city || !AREAS.includes(area) || f.consent !== true) throw new Error('missing');
+  // Song and area are optional now (the page stopped asking); if sent, they must still be from the lists.
+  if (!name || (song && !SONGS.includes(song)) || !city || (area && !AREAS.includes(area)) || f.consent !== true) throw new Error('missing');
   const updates = f.updates === true;
   const phone = normalizePhone(f.phone), email = normalizeEmail(f.email);
   if (updates && !phone && !email) throw new Error('contact');
@@ -293,7 +296,7 @@ function saveContact(ss, c) {
     return items.join(', ');
   };
   sheet.getRange(i + 1, 1, 1, 9).setValues([[
-    c.phone ? asText(c.phone) : row[0], safe(c.email || row[1]), safe(c.name), safe(c.city), safe(c.area),
+    c.phone ? asText(c.phone) : row[0], safe(c.email || row[1]), safe(c.name), safe(c.city), safe(c.area || row[4]),
     safe(addTo(row[5], c.venue)), row[6], c.now, safe(addTo(row[8], c.song)),
   ]]);
 }

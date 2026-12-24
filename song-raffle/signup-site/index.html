@@ -71,18 +71,18 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 <main>
   <div class="head">
     <div class="eyebrow" id="eyebrow">ערב ביטלס · הרשמה להגרלות</div>
-    <h1>בוחרים <span>שיר</span></h1>
+    <h1>נרשמים <span>להגרלות</span></h1>
     <p class="hint" id="venue" hidden></p>
-    <p class="hint">נרשמים, בוחרים שיר של הביטלס, ובמהלך ההופעה נגריל מי בוחר את השיר הבא. השיר הכי מבוקש יסגור את הערב!</p>
+    <p class="hint">נרשמים, עונים על חידון הביטלס, ובמהלך ההופעה נגריל מי בוחר את השיר הבא!</p>
   </div>
 
   <p class="hint" id="loading">טוען…</p>
 
   <form id="form" novalidate hidden>
     <label class="field" for="name">השם שיוצג על המסך<input type="text" id="name" maxlength="30" autocomplete="given-name"></label>
-    <label class="field" for="song">איזה שיר של הביטלס הייתם רוצים לבחור?<select id="song"></select></label>
+    <label class="field" for="song" id="songField">איזה שיר של הביטלס הייתם רוצים לבחור?<select id="song"></select></label>
     <label class="field" for="city">באיזו עיר אתם גרים?<input type="text" id="city" maxlength="40" autocomplete="address-level2"></label>
-    <label class="field" for="area">באיזה אזור?<select id="area"></select></label>
+    <label class="field" for="area" id="areaField">באיזה אזור?<select id="area"></select></label>
     <label class="field" for="phone">טלפון נייד (לעדכונים בוואטסאפ, לא חובה)<input type="tel" id="phone" inputmode="tel" placeholder="050-1234567" autocomplete="tel" style="direction:ltr;text-align:right"></label>
     <label class="field" for="email">מייל (לעדכונים במייל, לא חובה)<input type="email" id="email" inputmode="email" placeholder="name@gmail.com" autocomplete="email" style="direction:ltr;text-align:right"></label>
     <label class="check" for="consent"><input type="checkbox" id="consent"><span id="consentText"></span></label>
@@ -119,9 +119,13 @@ function build() {
   if (VENUE) { $("venue").textContent = "📍 ההופעה הערב: " + VENUE; $("venue").hidden = false; }
   $("song").append(opt("", "בחרו שיר…"), ...DATA.songs.map((s) => opt(s)));
   $("area").append(opt("", "בחרו אזור…"), ...DATA.areas.map((a) => opt(a)));
-  $("consentText").textContent = "אני מאשר/ת להשתתף בהגרלה, ושהשם והשיר שבחרתי יוצגו על המסך בהופעה.";
+  // Newer sheets don't ask for a song or an area (the raffle winner picks the song on the night).
+  const slim = DATA.noSongArea === true;
+  if (slim) { $("songField").remove(); $("areaField").remove(); }
+  $("consentText").textContent = slim ? "אני מאשר/ת להשתתף בהגרלה, ושהשם שלי יוצג על המסך בהופעה." : "אני מאשר/ת להשתתף בהגרלה, ושהשם והשיר שבחרתי יוצגו על המסך בהופעה.";
   $("updatesText").textContent = `אני מסכים/ה לקבל מ${DATA.artist} הודעות פרסומיות בוואטסאפ, ב‑SMS או במייל על הופעות באזור שלי. אפשר להסיר את עצמי בכל עת בהודעת "הסר".`;
   $("privacy").textContent = `את הפרטים אוסף ${DATA.artist} (${DATA.contact}). השם והשיר משמשים להגרלה. הטלפון, המייל, העיר והאזור ישמשו רק לעדכונים על הופעות, ורק אם סימנתם את האישור. הפרטים לא יועברו לאחרים, ואפשר לבקש לעיין בהם, לתקן או למחוק אותם בכל עת.`;
+  if (slim) $("privacy").textContent = $("privacy").textContent.replace("השם והשיר משמשים", "השם משמש").replace("העיר והאזור", "והעיר").replace("הטלפון, המייל, והעיר", "הטלפון, המייל והעיר");
   DATA.quiz.forEach((item, i) => {
     const box = document.createElement("div");
     box.className = "q";
@@ -157,11 +161,12 @@ $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = {
     source: "web",
-    name: $("name").value.trim(), song: $("song").value, city: $("city").value.trim(), area: $("area").value,
+    name: $("name").value.trim(), song: $("song") ? $("song").value : "", city: $("city").value.trim(), area: $("area") ? $("area").value : "",
     phone: $("phone").value.trim(), email: $("email").value.trim(), consent: $("consent").checked, updates: $("updates").checked, venue: VENUE,
     answers: DATA.quiz.map((_, i) => (document.querySelector(`input[name="q${i}"]:checked`) || {}).value || ""),
   };
-  if (!f.name || !f.song || !f.city || !f.area) return error("נא למלא שם, שיר, עיר ואזור.");
+  if (DATA.noSongArea === true) { if (!f.name || !f.city) return error("נא למלא שם ועיר."); }
+  else if (!f.name || !f.song || !f.city || !f.area) return error("נא למלא שם, שיר, עיר ואזור.");
   if (!f.consent) return error("כדי להשתתף בהגרלה צריך לסמן את אישור ההשתתפות.");
   const phoneOk = /^(\+972-?|0)5\d[- ]?\d{3}[- ]?\d{4}$/.test(f.phone), emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email);
   if (f.phone && !phoneOk) return error("מספר הטלפון לא נראה תקין. למשל: 050-1234567.");
