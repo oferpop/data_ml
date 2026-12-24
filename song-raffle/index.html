@@ -197,6 +197,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, label:focus-w
 .bt-pct { font-family: var(--font-display); font-size: clamp(2rem, 7vh, 4.6rem); line-height: .9; color: var(--c); font-variant-numeric: tabular-nums; margin-bottom: 1vh; }
 .bt-name { font-family: var(--font-display); font-size: clamp(1.6rem, 5vh, 3.4rem); line-height: 1; white-space: nowrap; }
 .bt-ico { font-size: clamp(1.4rem, 4vh, 2.6rem); line-height: 1; }
+.bt-inst { color: var(--muted); font-size: clamp(.8rem, 2vh, 1.2rem); font-weight: 600; white-space: nowrap; margin-top: -4px; }
 .bt-col.out { opacity: .35; transition: opacity .5s; }
 .bt-col.win .bt-name::before { content: "👑 "; }
 .bt-headline { font-family: var(--font-display); font-size: clamp(2.4rem, 8vh, 5.6rem); line-height: 1; color: var(--spot); text-align: center; min-height: 1em; }
@@ -712,10 +713,11 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   // Phones post their "which Beatle?" vote here; the screen counts one vote per phone, the latest one wins.
   const VOTE_TOPIC = "https://ntfy.sh/magicalband-beatle-v6k2m9q4";
   const BEATLES = [
-    { id: "john", name: "ג׳ון", ico: "🎸", c: "#ffc94a" },
-    { id: "paul", name: "פול", ico: "🎹", c: "#ff6fae" },
-    { id: "george", name: "ג׳ורג׳", ico: "🪕", c: "#7dd3ff" },
-    { id: "ringo", name: "רינגו", ico: "🥁", c: "#9dff7a" },
+    // The instruments each one played in the band.
+    { id: "john", name: "ג׳ון", ico: "🎸", inst: "גיטרה ריתם · Rickenbacker", c: "#ffc94a" },
+    { id: "paul", name: "פול", ico: "🎸", inst: "בס · Höfner", c: "#ff6fae" },
+    { id: "george", name: "ג׳ורג׳", ico: "🎸", inst: "גיטרה סולו · Gretsch", c: "#7dd3ff" },
+    { id: "ringo", name: "רינגו", ico: "🥁", inst: "תופים · Ludwig", c: "#9dff7a" },
   ];
   // The band's Apps Script web app: tonight's sign-ups and photos, read directly (no publishing delay).
   const SHEET_API = "https://script.google.com/macros/s/AKfycbzAQc35ycRio8v5q58rCsQv79egDyltZy_fdMLgwCHkA-wd2mzFpVio8u_FMWcSL_hq/exec";
@@ -1554,7 +1556,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   var btVotes = btVotes || {}, btSource = null, btAnim = 0;
   $("btCols").innerHTML = BEATLES.map((m) => `<div class="bt-col" id="bt-${m.id}" style="--c:${m.c}">
       <div class="bt-track"><div class="bt-pct">0%</div><div class="bt-bar"></div></div>
-      <div class="bt-ico">${m.ico}</div><div class="bt-name">${m.name}</div></div>`).join("");
+      <div class="bt-ico">${m.ico}</div><div class="bt-name">${m.name}</div><div class="bt-inst">${m.inst}</div></div>`).join("");
   const btTally = () => {
     const t = Object.fromEntries(BEATLES.map((m) => [m.id, 0]));
     Object.values(btVotes).forEach((v) => { if (v in t) t[v]++; });

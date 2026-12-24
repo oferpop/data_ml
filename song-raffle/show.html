@@ -65,6 +65,7 @@ h1 span { color: var(--spot); }
 .vote-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .vote-grid button { font: inherit; font-weight: 800; font-size: 1.25rem; color: var(--ink); background: var(--stage); border: 2px solid var(--line); border-radius: 14px; padding: 14px 8px; display: grid; gap: 4px; justify-items: center; cursor: pointer; }
 .vote-grid button span { font-size: 2rem; line-height: 1; }
+.vote-grid button small { font-size: .85rem; font-weight: 600; color: var(--muted); }
 .vote-grid button[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, var(--stage)); box-shadow: 0 0 20px color-mix(in srgb, var(--c) 45%, transparent); }
 .vote-note { font-size: .95rem; color: var(--muted); min-height: 1.4em; }
 a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
@@ -94,10 +95,10 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
     <h2 id="voteTitle">מי הביטל שלכם? 🎤</h2>
     <p>המנצח מקבל רצף של שירי הסולו שלו, עכשיו בהופעה!</p>
     <div class="vote-grid" id="voteGrid">
-      <button type="button" data-m="john" style="--c:#ffc94a"><span>🎸</span>ג׳ון</button>
-      <button type="button" data-m="paul" style="--c:#ff6fae"><span>🎹</span>פול</button>
-      <button type="button" data-m="george" style="--c:#7dd3ff"><span>🪕</span>ג׳ורג׳</button>
-      <button type="button" data-m="ringo" style="--c:#9dff7a"><span>🥁</span>רינגו</button>
+      <button type="button" data-m="john" style="--c:#ffc94a"><span>🎸</span>ג׳ון<small>גיטרה ריתם</small></button>
+      <button type="button" data-m="paul" style="--c:#ff6fae"><span>🎸</span>פול<small>בס</small></button>
+      <button type="button" data-m="george" style="--c:#7dd3ff"><span>🎸</span>ג׳ורג׳<small>גיטרה סולו</small></button>
+      <button type="button" data-m="ringo" style="--c:#9dff7a"><span>🥁</span>רינגו<small>תופים</small></button>
     </div>
     <div class="vote-note" id="voteNote" aria-live="polite"></div>
   </section>
