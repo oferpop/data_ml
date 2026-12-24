@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Magical Band · ערב ביטלס</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Karantina:wght@700&family=Assistant:wght@400;600;800&display=swap">
+<style>
+/* The one page the QR leads to: every part of the evening as a card, with the part happening now on top. */
+:root {
+  --stage: #170f2b;
+  --panel: #21173a;
+  --spot: #ffc94a;
+  --spot-ink: #2a1600;
+  --ink: #f6eedf;
+  --muted: #b5a6c8;
+  --line: #3d2f5c;
+  --font-display: "Karantina", "Assistant", "Arial Hebrew", sans-serif;
+  --font-body: "Assistant", "Segoe UI", "Arial Hebrew", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { background: var(--stage); }
+body {
+  margin: 0; color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px 48px;
+  background: radial-gradient(ellipse 90% 40% at 50% 0%, rgba(255, 201, 74, .18), transparent 70%), var(--stage);
+}
+main { display: grid; gap: 16px; max-width: 520px; margin: 0 auto; }
+.eyebrow { font-size: .8rem; letter-spacing: .14em; color: var(--muted); font-weight: 600; }
+h1 { font-family: var(--font-display); font-size: 3.4rem; line-height: 1; margin: 0; }
+h1 span { color: var(--spot); }
+.head { display: grid; gap: 6px; }
+.head p { margin: 0; }
+.hint { color: var(--muted); font-size: .95rem; }
+.now {
+  display: grid; gap: 4px; text-decoration: none; color: var(--spot-ink); background: var(--spot);
+  border-radius: 18px; padding: 16px 18px; box-shadow: 0 0 40px rgba(255, 201, 74, .35);
+}
+.now .tag { font-size: .8rem; font-weight: 800; letter-spacing: .1em; }
+.now b { font-family: var(--font-display); font-size: 2.2rem; line-height: 1; }
+.cards { display: grid; gap: 12px; }
+.card {
+  display: grid; grid-template-columns: 3rem 1fr auto; align-items: center; gap: 12px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px;
+  color: var(--ink); text-decoration: none;
+}
+.card .ico { font-size: 2rem; text-align: center; }
+.card b { display: block; font-size: 1.15rem; }
+.card small { color: var(--muted); font-size: .9rem; }
+.card .go { color: var(--spot); font-size: 1.4rem; }
+.card.current { border-color: var(--spot); box-shadow: 0 0 0 2px var(--spot); }
+.card.current small::after { content: " · עכשיו בהופעה"; color: var(--spot); font-weight: 800; }
+a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <div class="eyebrow">ערב ביטלס</div>
+    <h1>Magical <span>Band</span></h1>
+    <p class="hint" id="venue" hidden></p>
+    <p class="hint">הכול בהופעה מתחיל כאן. שמרו את הדף פתוח: הוא מראה מה קורה עכשיו.</p>
+  </div>
+
+  <a class="now" id="now" href="#" hidden>
+    <span class="tag">עכשיו בהופעה</span>
+    <b id="nowTitle"></b>
+    <span id="nowText"></span>
+  </a>
+
+  <div class="cards">
+    <a class="card" id="c-signup" href="signup-site/">
+      <span class="ico">🎸</span>
+      <span><b>הרשמה להגרלות וחידון ביטלס</b><small>בוחרים שיר, ואולי זוכים לבחור את השיר הבא</small></span>
+      <span class="go">←</span>
+    </a>
+    <a class="card" id="c-photo" href="signup-site/photo.html">
+      <span class="ico">📸</span>
+      <span><b>שליחת תמונה למסך הגדול</b><small>התמונות עולות למסך באחד השירים</small></span>
+      <span class="go">←</span>
+    </a>
+    <a class="card" id="c-lights" href="lights.html">
+      <span class="ico">✨</span>
+      <span><b>אורות קהל</b><small>הטלפון שלכם נדלק יחד עם הלהקה</small></span>
+      <span class="go">←</span>
+    </a>
+  </div>
+</main>
+
+<script>
+// The show screen announces which part of the evening is on (the band's key 1-6) on this ntfy topic;
+// this page only listens. A message can only highlight one of the cards below.
+const STAGE_TOPIC = "https://ntfy.sh/magicalband-stage-p3n8w5r1";
+const $ = (id) => document.getElementById(id);
+
+// Tonight's venue travels from the QR to the sign-up, so every sign-up is filed under tonight's show.
+const venue = (new URLSearchParams(location.search).get("venue") || "").slice(0, 60);
+if (venue) {
+  $("venue").textContent = "📍 ההופעה הערב: " + venue;
+  $("venue").hidden = false;
+  $("c-signup").href = "signup-site/?venue=" + encodeURIComponent(venue);
+}
+
+// What each part of the show asks the audience to do.
+const STAGES = {
+  trivia: { card: "c-signup", title: "חידון ביטלס", text: "נרשמים ועונים על החידון בטלפון. המובילים עולים למסך!" },
+  song: { card: "c-signup", title: "הגרלת שיר", text: "עוד לא נרשמתם? נרשמים עכשיו ונכנסים להגרלה." },
+  shirt: { card: "c-signup", title: "הגרלת חולצה", text: "רק מי שנרשם נכנס להגרלה. לחצו כאן להרשמה." },
+  finale: { card: "c-signup", title: "שיר הסיום", text: "השירים הכי מבוקשים הערב נחשפים על המסך." },
+  photos: { card: "c-photo", title: "קיר התמונות", text: "שלחו תמונה מההופעה, והיא תעלה למסך הגדול." },
+  lights: { card: "c-lights", title: "אורות הקהל מתחילים ✨", text: "לחצו כאן, הגבירו בהירות והרימו את הטלפון." },
+};
+
+function show(stage) {
+  const s = STAGES[stage];
+  if (!s) return;
+  document.querySelectorAll(".card").forEach((c) => c.classList.toggle("current", c.id === s.card));
+  $("now").href = $(s.card).getAttribute("href");
+  $("nowTitle").textContent = s.title;
+  $("nowText").textContent = s.text;
+  $("now").hidden = false;
+}
+
+// since=6h: a phone that opens the page mid-show still learns the part that is on now.
+let latest = 0;
+function listen() {
+  const es = new EventSource(STAGE_TOPIC + "/sse?since=6h");
+  es.onmessage = (e) => {
+    try {
+      const m = JSON.parse(e.data);
+      if (m.event !== "message" || m.time < latest) return;
+      latest = m.time;
+      show(JSON.parse(m.message).stage);
+    } catch {}
+  };
+}
+listen();
+</script>
+</body>
+</html>

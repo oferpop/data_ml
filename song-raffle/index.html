@@ -528,6 +528,9 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   const PHOTO_PAGE_URL = "https://oferpop.github.io/data_ml/song-raffle/signup-site/photo.html";
   // Audience lights (lights.html): the QR goes to the audience page, the main button opens the band's control desk.
   const LIGHTS_URL = "https://oferpop.github.io/data_ml/song-raffle/lights.html";
+  // One page for the whole evening: every QR on the screen leads here, and it highlights the part that is on now.
+  const HUB_URL = "https://oferpop.github.io/data_ml/song-raffle/show.html";
+  const STAGE_TOPIC = "https://ntfy.sh/magicalband-stage-p3n8w5r1";
   // The band's Apps Script web app: tonight's sign-ups and photos, read directly (no publishing delay).
   const SHEET_API = "https://script.google.com/macros/s/AKfycbzAQc35ycRio8v5q58rCsQv79egDyltZy_fdMLgwCHkA-wd2mzFpVio8u_FMWcSL_hq/exec";
   const $ = (id) => document.getElementById(id);
@@ -1086,7 +1089,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     $("qrBtn").textContent = qrOn ? "הסתרת QR" : "QR להצטרפות";
     if (document.activeElement !== $("inviteInput")) $("inviteInput").value = state.invite || "";
     if (document.activeElement !== $("venueInput")) $("venueInput").value = state.venue || "";
-    $("venueStatus").textContent = needsVenue() ? "⚠ כתבו איפה מופיעים הערב, אחרת המקום לא יסומן" : state.venue ? `📍 הערב: ${state.venue}` : "";
+    $("venueStatus").textContent = state.venue ? `📍 הערב: ${state.venue}` : "⚠ כתבו איפה מופיעים הערב, כדי שההרשמות יסומנו עם ההופעה";
     if (document.activeElement !== $("sheetInput")) $("sheetInput").value = state.sheetUrl || "";
     if (document.activeElement !== $("tvSeconds")) $("tvSeconds").value = state.trivia.seconds;
     $("tvQr").checked = state.trivia.qrBetween;
@@ -1289,6 +1292,12 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     qrOn = false;
     save();
     renderStage();
+    announceStage();
+  }
+
+  // Tell the audience page (show.html) which part of the evening is on, so it can point phones there.
+  function announceStage() {
+    fetch(STAGE_TOPIC, { method: "POST", body: JSON.stringify({ stage: state.mode }) }).catch(() => {});
   }
 
   // ---------- Events ----------
@@ -1375,13 +1384,13 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   const tonightUrl = () => (state.invite || "").replace(/__CLUB__/g, encodeURIComponent(state.venue || ""));
   const needsVenue = () => /__CLUB__/.test(state.invite || "") && !state.venue;
   // No form link yet: the QR leads to the demo sign-up page.
-  const qrTarget = () => (state.invite ? tonightUrl() : DEMO_JOIN_URL);
+  const qrTarget = () => HUB_URL + (state.venue ? "?venue=" + encodeURIComponent(state.venue) : "");
 
   // Sign-up link -> QR code on the stage.
   function drawQr() {
     const forPhotos = state.mode === "photos", forLights = state.mode === "lights";
     $("joinTitle").textContent = forLights ? "סרקו והדליקו את הטלפון ✨" : forPhotos ? "סרקו ושלחו תמונה למסך" : "סרקו: חידון ביטלס ובחירת שיר";
-    const q = $("qr"), url = forLights ? LIGHTS_URL : forPhotos ? PHOTO_PAGE_URL : qrTarget();
+    const q = $("qr"), url = qrTarget();
     if (q.dataset.for === url) return;
     q.innerHTML = "";
     q.dataset.for = url;
@@ -1421,7 +1430,6 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     toast(state.venue ? `ההופעה הערב: ${state.venue}` : "המקום נמחק");
   });
   $("copyLinkBtn").onclick = () => {
-    if (needsVenue()) return toast("קודם כתבו איפה מופיעים הערב");
     navigator.clipboard?.writeText(qrTarget()).then(() => toast("הלינק הועתק. אפשר להדביק בוואטסאפ"), () => toast("ההעתקה נחסמה בדפדפן הזה"))
       ?? toast("ההעתקה לא נתמכת בדפדפן הזה");
   };
