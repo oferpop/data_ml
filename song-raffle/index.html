@@ -91,6 +91,22 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, label:focus-w
 .meter-form { display: grid; grid-template-columns: 1fr 7rem; gap: 8px; }
 .meter-form input { min-width: 0; }
 
+/* ---------- Noise meter (key N): the band drives it by hand ---------- */
+.noise { position: fixed; inset: 0; z-index: 51; display: grid; place-content: center; justify-items: center; gap: 4vh; padding: 4vh 4vw;
+  background: radial-gradient(ellipse 70% 55% at 50% 60%, var(--glow, rgba(80, 255, 140, .12)), transparent 70%), #07050f; text-align: center; }
+.noise-title { font-family: var(--font-display); font-size: clamp(3rem, 13vh, 9rem); line-height: .9; margin: 0; color: #fff; text-shadow: 0 0 40px var(--hot, #4dff88); }
+.noise-sub { font-size: clamp(1.1rem, 3vh, 2rem); color: var(--muted); font-weight: 600; }
+.noise-leds { display: grid; grid-template-columns: repeat(24, 1fr); align-items: end; gap: clamp(4px, .5vw, 10px); width: min(1500px, 90vw); height: clamp(120px, 30vh, 320px); direction: ltr; }
+.noise-leds i { border-radius: 8px; background: #1a1428; transform-origin: bottom; transition: background .08s, box-shadow .08s; }
+.noise-leds i.on { background: var(--c); box-shadow: 0 0 24px var(--c), 0 0 4px #fff inset; }
+.noise-leds i.peak { background: #fff; box-shadow: 0 0 30px #fff; }
+.noise-word { font-family: var(--font-display); font-size: clamp(2.6rem, 11vh, 8rem); line-height: 1; min-height: 1.1em; color: var(--hot, #4dff88); text-shadow: 0 0 30px var(--hot, #4dff88); }
+.noise.max .noise-word { animation: noiseThrob .35s ease-in-out infinite alternate; }
+.noise.max .noise-leds { animation: meterShake .3s infinite; }
+@keyframes noiseThrob { to { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .noise.max .noise-word, .noise.max .noise-leds { animation: none; } }
+.noise-ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
 /* ---------- Stage ---------- */
 .stage {
   position: relative;
@@ -419,6 +435,18 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   </section>
 
   <div class="panels">
+    <section class="panel" aria-labelledby="noiseTitle">
+      <h2 id="noiseTitle">מד רעש <small>מקש N</small></h2>
+      <p class="hint">המד לא שומע את הקהל: אתם מזיזים אותו. <b>מקש N</b> מציג אותו על המסך, ואז <b>חץ למעלה / + / הקליקר קדימה</b> מעלים, <b>חץ למטה / − / הקליקר אחורה</b> מורידים, ו‑<b>0</b> מאפס. מגיעים לשיא, והמסך מתפוצץ.</p>
+      <div class="noise-ctl">
+        <button class="btn primary" type="button" id="noiseShowBtn">הצגה על המסך</button>
+        <button class="btn" type="button" id="noiseDown" aria-label="להוריד">−</button>
+        <button class="btn" type="button" id="noiseUp" aria-label="להעלות">+</button>
+        <button class="btn" type="button" id="noiseMax">שיא! 🔥</button>
+        <button class="btn small" type="button" id="noiseZero">איפוס</button>
+        <span class="pool-line" id="noiseLevel"></span>
+      </div>
+    </section>
     <section class="panel" aria-labelledby="meterTitle">
       <h2 id="meterTitle">מד שיר הסיום <small>מקש M</small></h2>
       <p class="hint">מעתיקים מהסקר בפייסבוק את מספר הקולות (או את האחוזים) לכל שיר ולוחצים „עדכון המד”. על המסך מופיעים רק אחוזים, בשתי עמודות שעולות ויורדות. <b>מקש M</b> מציג ומסתיר אותו מכל חלק של הערב.</p>
@@ -604,6 +632,12 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     </div>
   </div>
   <div class="meter-total" id="mTotal"></div>
+</div>
+<div class="noise" id="noise" hidden aria-live="off">
+  <h2 class="noise-title">תעשו רעש! 👏</h2>
+  <div class="noise-sub">מחיאות כפיים לפי הקצב · כמה חזק אתם יכולים?</div>
+  <div class="noise-leds" id="noiseLeds"></div>
+  <div class="noise-word" id="noiseWord"></div>
 </div>
 <div class="toast" id="toast" hidden></div>
 <button class="proj-exit" id="projExit" type="button">יציאה ממצב הקרנה (Esc)</button>
@@ -1481,6 +1515,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     requestAnimationFrame(step);
   }
   function toggleMeter(on = $("meter").hidden) {
+    if (on && !$("noise").hidden) toggleNoise(false);
     $("meter").hidden = !on;
     $("meterShowBtn").textContent = on ? "הסתרה מהמסך" : "הצגה על המסך";
     if (on) drawMeter();
@@ -1503,12 +1538,73 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   $("meterShowBtn").onclick = () => { toggleMeter(); $("meterShowBtn").blur(); };
   $("meter").onclick = () => toggleMeter(false);
 
+  // ---------- Noise meter ----------
+  // Fully manual: the band sets a target level (0-100) and the LEDs chase it with a live-looking flicker.
+  const LEDS = 24, NOISE_STEP = 8;
+  const noise = { target: 0, shown: 0, peak: 0, peakAt: 0, timer: 0 };
+  $("noiseLeds").innerHTML = Array.from({ length: LEDS }, (_, i) => {
+    const k = i / (LEDS - 1), hue = 130 - 130 * k; // green → yellow → red
+    return `<i style="--c: hsl(${hue} 100% 55%); height: ${30 + 70 * k}%"></i>`;
+  }).join("");
+  const NOISE_WORDS = [[0, ""], [1, "יותר חזק!"], [30, "עוד! 👏👏"], [55, "יותר!!! 🔊"], [75, "כמעט שם!!!"], [92, "🔥 שוברים את המקום! 🔥"]];
+  function noiseFrame() {
+    if ($("noise").hidden) { noise.timer = 0; return; }
+    const t = noise.target;
+    // Chase the target, plus a flicker that grows with the level so it looks like it's reacting to the crowd.
+    const flick = t ? (Math.random() - .35) * Math.min(14, 4 + t / 8) : 0;
+    noise.shown += (Math.max(0, Math.min(100, t + flick)) - noise.shown) * .35;
+    const lit = Math.round((noise.shown / 100) * LEDS);
+    const now = performance.now();
+    if (lit >= noise.peak) { noise.peak = lit; noise.peakAt = now; } else if (now - noise.peakAt > 900) noise.peak = Math.max(lit, noise.peak - 1);
+    $("noiseLeds").querySelectorAll("i").forEach((el, i) => {
+      el.classList.toggle("on", i < lit);
+      el.classList.toggle("peak", i === noise.peak - 1 && noise.peak > lit);
+    });
+    const hue = 130 - 130 * Math.min(1, noise.shown / 100);
+    $("noise").style.setProperty("--hot", `hsl(${hue} 100% 60%)`);
+    $("noise").style.setProperty("--glow", `hsla(${hue} 100% 55% / ${.1 + noise.shown / 300})`);
+    noise.timer = setTimeout(() => requestAnimationFrame(noiseFrame), 70);
+  }
+  function setNoise(v) {
+    noise.target = Math.max(0, Math.min(100, v));
+    $("noiseWord").textContent = NOISE_WORDS.filter(([at]) => noise.target >= at).pop()[1];
+    $("noise").classList.toggle("max", noise.target >= 92);
+    $("noiseLevel").textContent = `רמה: ${Math.round(noise.target)}`;
+  }
+  function toggleNoise(on = $("noise").hidden) {
+    if (on) toggleMeter(false);
+    $("noise").hidden = !on;
+    $("noiseShowBtn").textContent = on ? "הסתרה מהמסך" : "הצגה על המסך";
+    if (on) { setNoise(0); noise.shown = 0; noise.peak = 0; if (!noise.timer) noiseFrame(); }
+  }
+  setNoise(0);
+  $("noiseShowBtn").onclick = () => { toggleNoise(); $("noiseShowBtn").blur(); };
+  $("noiseUp").onclick = () => setNoise(noise.target + NOISE_STEP);
+  $("noiseDown").onclick = () => setNoise(noise.target - NOISE_STEP);
+  $("noiseMax").onclick = () => setNoise(100);
+  $("noiseZero").onclick = () => setNoise(0);
+  // While the noise meter is up, the clicker and arrows drive it instead of the game.
+  function noiseKey(e) {
+    if ($("noise").hidden) return false;
+    const up = ["ArrowUp", "ArrowRight", "PageDown", "Space", "Enter", "NumpadEnter", "NumpadAdd", "Equal"], down = ["ArrowDown", "ArrowLeft", "PageUp", "NumpadSubtract", "Minus", "Backspace"];
+    if (up.includes(e.code)) setNoise(noise.target + NOISE_STEP);
+    else if (down.includes(e.code)) setNoise(noise.target - NOISE_STEP);
+    else if (e.code === "Digit0" || e.code === "Numpad0") setNoise(0);
+    else if (e.code === "Digit9" || e.code === "Numpad9") setNoise(100);
+    else if (e.code === "Escape" || e.code === "KeyN") toggleNoise(false);
+    else return false;
+    e.preventDefault();
+    return true;
+  }
+
   // ---------- Events ----------
   // On the lights segment the big button opens the control desk in its own tab; keys and the clicker do nothing there.
   $("mainBtn").onclick = () => (state.mode === "lights" ? window.open(LIGHTS_URL + "#control", "_blank", "noopener") : mainAction());
   document.querySelectorAll(".mode-btn").forEach((b) => (b.onclick = () => { setMode(b.dataset.mode); b.blur(); }));
   document.addEventListener("keydown", (e) => {
     if (typing()) return;
+    if (noiseKey(e)) return;
+    if (e.code === "KeyN") return toggleNoise(true);
     // Presentation clickers send PageDown/PageUp or arrow keys.
     const keys = ["Space", "Enter", "NumpadEnter", "PageDown", "PageUp", "ArrowRight", "ArrowLeft", "ArrowDown"];
     if (keys.includes(e.code) && document.activeElement.tagName !== "BUTTON") { e.preventDefault(); mainAction(); }
