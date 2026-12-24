@@ -296,7 +296,14 @@ kbd{border:1px solid var(--line);border-radius:4px;padding:0 5px;font:inherit;fo
     $("lockPanel").hidden = false;
     $("logoutBtn").hidden = true;
   });
-  try { const saved = localStorage.getItem(KEY_STORE); if (saved) useCode(saved).catch(() => {}); } catch {}
+  // Already logged in (here or on the show screen): unlock without showing the password box while the check runs.
+  try {
+    const saved = localStorage.getItem(KEY_STORE);
+    if (saved) {
+      $("lockPanel").hidden = true; $("sendState").textContent = "מתחבר…";
+      useCode(saved).catch(() => { $("lockPanel").hidden = false; $("sendState").textContent = ""; });
+    }
+  } catch {}
 
   let lastSend = 0;
   async function send(fx) {

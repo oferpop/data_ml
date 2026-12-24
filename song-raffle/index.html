@@ -1861,7 +1861,7 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
 
   // ---------- Events ----------
   // On the lights segment the big button opens the control desk in its own tab; keys and the clicker do nothing there.
-  $("mainBtn").onclick = () => (state.mode === "lights" ? window.open(LIGHTS_URL + "#control", "_blank", "noopener") : mainAction());
+  $("mainBtn").onclick = () => (state.mode === "lights" ? window.open(LIGHTS_URL + "?v=" + Date.now() + "#control", "_blank", "noopener") : mainAction());
   document.querySelectorAll(".mode-btn").forEach((b) => (b.onclick = () => { setMode(b.dataset.mode); b.blur(); }));
   document.addEventListener("keydown", (e) => {
     if (typing()) return;
