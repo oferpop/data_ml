@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ערב ביטלס · הרשמה</title>
+<title>מועדון ה־VIP של המג׳יקל · הרשמה</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Karantina:wght@700&family=Assistant:wght@400;600;800&display=swap">
@@ -70,10 +70,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 <body>
 <main>
   <div class="head">
-    <div class="eyebrow" id="eyebrow">ערב ביטלס · הרשמה להגרלות</div>
-    <h1>נרשמים <span>להגרלות</span></h1>
+    <div class="eyebrow" id="eyebrow">Magical Band · ערב ביטלס</div>
+    <h1>נרשמים למועדון <span>ה־VIP של המג׳יקל</span></h1>
     <p class="hint" id="venue" hidden></p>
-    <p class="hint">נרשמים, עונים על חידון הביטלס, ובמהלך ההופעה נגריל מי בוחר את השיר הבא!</p>
+    <p class="hint">חברי המועדון נכנסים להגרלות ולחידון הביטלס, שולחים תמונות למסך ומדליקים את האורות עם הלהקה. ובמהלך ההופעה נגריל מי בוחר את השיר הבא!</p>
   </div>
 
   <p class="hint" id="loading">טוען…</p>
@@ -123,7 +123,7 @@ function build() {
   const slim = DATA.noSongArea === true;
   if (slim) { $("songField").remove(); $("areaField").remove(); }
   $("consentText").textContent = slim ? "אני מאשר/ת להשתתף בהגרלה, ושהשם שלי יוצג על המסך בהופעה." : "אני מאשר/ת להשתתף בהגרלה, ושהשם והשיר שבחרתי יוצגו על המסך בהופעה.";
-  $("updatesText").textContent = `אני מסכים/ה לקבל מ${DATA.artist} הודעות פרסומיות בוואטסאפ, ב‑SMS או במייל על הופעות באזור שלי. אפשר להסיר את עצמי בכל עת בהודעת "הסר".`;
+  $("updatesText").textContent = `אני מסכים/ה לקבל מ־${DATA.artist} הודעות פרסומיות בוואטסאפ, ב‑SMS או במייל על הופעות באזור שלי. אפשר להסיר את עצמי בכל עת בהודעת "הסר".`;
   $("privacy").textContent = `את הפרטים אוסף ${DATA.artist} (${DATA.contact}). השם והשיר משמשים להגרלה. הטלפון, המייל, העיר והאזור ישמשו רק לעדכונים על הופעות, ורק אם סימנתם את האישור. הפרטים לא יועברו לאחרים, ואפשר לבקש לעיין בהם, לתקן או למחוק אותם בכל עת.`;
   if (slim) $("privacy").textContent = $("privacy").textContent.replace("השם והשיר משמשים", "השם משמש").replace("העיר והאזור", "והעיר").replace("הטלפון, המייל, והעיר", "הטלפון, המייל והעיר");
   DATA.quiz.forEach((item, i) => {
