@@ -63,6 +63,9 @@ h1 span { color: var(--spot); }
 .vote { display: grid; gap: 10px; background: var(--panel); border: 2px solid var(--spot); border-radius: 18px; padding: 16px; box-shadow: 0 0 40px rgba(255, 201, 74, .25); }
 .vote h2 { margin: 0; font-family: var(--font-display); font-size: 2.2rem; line-height: 1; color: var(--spot); }
 .vote p { margin: 0; color: var(--muted); }
+.fb-go { display: block; text-align: center; padding: 14px; border-radius: 12px; background: #1877f2; color: #fff; font-weight: 800; font-size: 1.15rem; text-decoration: none; }
+.fb-frame { border-radius: 12px; overflow: hidden; background: #fff; min-height: 120px; }
+.fb-frame iframe { display: block; width: 100%; height: 520px; border: 0; }
 .vote-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .vote-grid button { font: inherit; font-weight: 800; font-size: 1.25rem; color: var(--ink); background: var(--stage); border: 2px solid var(--line); border-radius: 14px; padding: 14px 8px; display: grid; gap: 4px; justify-items: center; cursor: pointer; }
 .vote-grid button span { font-size: 2rem; line-height: 1; height: 92px; display: flex; align-items: flex-end; }
@@ -93,6 +96,14 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
     <b>תודה שבאתם! 🎶</b>
     <p>היה ערב קסום. נתראה בהופעה הבאה!</p>
   </div>
+
+  <section class="vote" id="finale" hidden aria-labelledby="finaleTitle">
+    <h2 id="finaleTitle">בוחרים את שיר הסיום 🗳</h2>
+    <p>ההצבעה היא סקר בראש העמוד שלנו בפייסבוק. לוחצים, מצביעים, וחוזרים לכאן.</p>
+    <a class="fb-go" id="finaleGo" href="#" target="_blank" rel="noopener">להצבעה בפייסבוק ←</a>
+    <div class="fb-frame" id="finaleFrame"></div>
+    <button class="back-in" id="finaleBack" type="button">→ חזרה למסך הראשי</button>
+  </section>
 
   <section class="vote" id="vote" hidden aria-labelledby="voteTitle">
     <h2 id="voteTitle">מי הביטל שלכם? 🎤</h2>
@@ -172,7 +183,21 @@ if (venue) {
   $("c-lights").href = "lights.html?venue=" + encodeURIComponent(venue);
 }
 if (WHATSAPP_URL) $("c-whatsapp").href = WHATSAPP_URL;
-if (FACEBOOK_URL) { $("c-facebook").href = FACEBOOK_URL; $("c-vote").href = FACEBOOK_URL; }
+if (FACEBOOK_URL) { $("c-facebook").href = FACEBOOK_URL; $("finaleGo").href = FACEBOOK_URL; }
+// The closing-song card (and its banner) opens our own section: the Facebook page with the poll, and a way back.
+$("c-vote").href = "#finale"; $("c-vote").removeAttribute("target");
+function openFinale() {
+  if (!$("finaleFrame").firstChild && FACEBOOK_URL) {
+    const f = document.createElement("iframe");
+    f.src = "https://www.facebook.com/plugins/page.php?href=" + encodeURIComponent(FACEBOOK_URL) + "&tabs=timeline&width=500&height=520&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false";
+    f.title = "העמוד שלנו בפייסבוק"; f.loading = "lazy"; f.allow = "encrypted-media";
+    $("finaleFrame").append(f);
+  }
+  $("finale").hidden = false;
+  $("finale").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+document.addEventListener("click", (e) => { const a = e.target.closest('a[href="#finale"]'); if (a) { e.preventDefault(); openFinale(); } });
+$("finaleBack").addEventListener("click", () => { $("finale").hidden = true; scrollTo({ top: 0, behavior: "smooth" }); });
 
 // Which cards each phase opens.
 const PHASES = {
@@ -199,6 +224,8 @@ const LINKED = { "c-whatsapp": WHATSAPP_URL, "c-facebook": FACEBOOK_URL, "c-vote
 // "Which Beatle?": the band opens a round from the show screen; each phone sends one vote (it may change it).
 const VOTE_TOPIC = "https://ntfy.sh/magicalband-beatle-v6k2m9q4";
 let beatle = null; // { r: round id, open }
+const CLOSED_SHOWN_MS = 3 * 60 * 1000;
+let closedTimer = 0;
 const myId = (() => {
   try {
     let id = localStorage.getItem("mb-voter");
@@ -304,6 +331,13 @@ function listen() {
       const q = JSON.parse(m.message);
       off = Array.isArray(q.off) ? q.off : [];
       beatle = q.beatle && typeof q.beatle.r === "number" ? { r: q.beatle.r, open: !!q.beatle.open } : null;
+      // A closed round shows "closed" through the reveal, then the page goes back to the waiting card.
+      if (beatle && !beatle.open) {
+        const left = m.time * 1000 + CLOSED_SHOWN_MS - Date.now();
+        clearTimeout(closedTimer);
+        if (left <= 0) beatle = null;
+        else closedTimer = setTimeout(() => { if (beatle && !beatle.open) { beatle = null; show(lastPhase, lastStage); } }, left);
+      }
       show(q.phase, q.stage);
     } catch {}
   };
