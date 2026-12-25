@@ -74,6 +74,8 @@ h1 span { color: var(--spot); }
 .vote-grid button[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, var(--stage)); box-shadow: 0 0 20px color-mix(in srgb, var(--c) 45%, transparent); }
 .vote-note { font-size: .95rem; color: var(--muted); min-height: 1.4em; }
 a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
+.conn { position: fixed; top: 8px; left: 10px; font-size: .75rem; color: #6fdc8c; opacity: .85; }
+.conn.off { color: var(--muted); }
 .back-in { justify-self: center; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--stage); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
 </style>
 </head>
@@ -81,6 +83,7 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
 <main>
   <div class="head">
     <div class="eyebrow" id="phaseLine">ערב ביטלס</div>
+    <div class="conn off" id="conn" aria-live="polite">○ מתחבר…</div>
     <h1>Magical <span>Band</span></h1>
     <p class="hint" id="venue" hidden></p>
     <p class="hint" id="phaseText">הכול בהופעה מתחיל כאן. שמרו את הדף פתוח: הוא מראה מה קורה עכשיו.</p>
@@ -342,18 +345,23 @@ function listen() {
       if (m.time < latest) return;
       latest = m.time;
       off = Array.isArray(q.off) ? q.off : [];
-      beatle = q.beatle && typeof q.beatle.r === "number" ? { r: q.beatle.r, open: !!q.beatle.open } : null;
+      beatle = q.beatle && typeof q.beatle.r === "number" ? { r: q.beatle.r, open: !!q.beatle.open, c: +q.beatle.c || 0 } : null;
       // A closed round shows "closed" through the reveal, then the page goes back to the waiting card.
       if (beatle && !beatle.open) {
-        const left = m.time * 1000 + CLOSED_SHOWN_MS - Date.now();
+        const left = (beatle.c || m.time * 1000) + CLOSED_SHOWN_MS - Date.now();
         clearTimeout(closedTimer);
         if (left <= 0) beatle = null;
-        else closedTimer = setTimeout(() => { if (beatle && !beatle.open) { beatle = null; show(lastPhase, lastStage); } }, left);
+        else closedTimer = setTimeout(() => { if (beatle && !beatle.open) { beatle = null; lastSig = ""; show(lastPhase, lastStage); } }, left);
       }
-      show(q.phase, q.stage);
+      // Only redraw when something changed: the screen repeats its state every few seconds.
+      const sig = JSON.stringify([q.phase, q.stage, off, beatle]);
+      if (sig !== lastSig) { lastSig = sig; show(q.phase, q.stage); }
     } catch {}
   });
+  Bus.watch(STAGE_TOPIC, 12000);
+  Bus.onStatus((c) => { $("conn").textContent = c ? "● מחובר להופעה" : "○ מתחבר…"; $("conn").classList.toggle("off", !c); });
 }
+let lastSig = "";
 listen();
 </script>
 </body>

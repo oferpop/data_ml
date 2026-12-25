@@ -1579,11 +1579,14 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   }
 
   // Tell the audience page (show.html) which part of the evening is on, so it can point phones there.
-  function announceStage() {
+  // Repeated every few seconds (and on reconnect), so phones that missed a message catch up quickly.
+  setInterval(() => announceStage(true), 4000);
+  Bus.onStatus((c) => { if (c) announceStage(true); });
+  function announceStage(quiet) {
     const b = state.beatle;
     // Retained: a phone that opens the page later gets the latest state right away.
-    Bus.pub(STAGE_TOPIC, JSON.stringify({ phase: state.phase, stage: state.mode, off: state.off, beatle: b.round ? { r: b.round, open: b.open } : null, t: Date.now() }), { retain: true })
-      .catch(() => toast("⚠ אין חיבור: הטלפונים לא קיבלו את העדכון"));
+    Bus.pub(STAGE_TOPIC, JSON.stringify({ phase: state.phase, stage: state.mode, off: state.off, beatle: b.round ? { r: b.round, open: b.open, c: b.closedAt || 0 } : null, t: Date.now() }), { retain: true })
+      .catch(() => { if (!quiet) toast("⚠ אין חיבור: הטלפונים לא קיבלו את העדכון"); });
   }
 
   // ---------- Tonight's features ----------

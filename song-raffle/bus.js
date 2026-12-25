@@ -12,6 +12,8 @@
   const subs = new Map();      // topic -> [callbacks]
   const statusCbs = [];
   let client = null, connected = false;
+  let lastMsg = Date.now(), lastKick = 0;
+  const watched = new Map();   // topic -> ms of silence after which we reconnect
 
   function setStatus(c) { connected = c; statusCbs.forEach((f) => { try { f(c); } catch {} }); }
 
@@ -30,11 +32,32 @@
     client.on("offline", () => setStatus(false));
     client.on("error", () => {});
     client.on("message", (topic, payload) => {
+      lastMsg = Date.now();
       const text = payload.toString();
       (subs.get(topic) || []).forEach((f) => { try { f(text); } catch {} });
     });
     return client;
   }
+
+  // Phones drop the connection when the screen locks or the app is switched, sometimes without noticing.
+  // Start a fresh connection (subscriptions are kept and re-sent) when that's likely.
+  function kick(force) {
+    if (!client || Date.now() - lastKick < 5000) return;
+    if (!force && connected) return;
+    lastKick = Date.now(); lastMsg = Date.now();
+    const old = client; client = null; connected = false;
+    try { old.end(true); } catch {}
+    ensure();
+  }
+  const wake = () => { if (document.visibilityState === "visible") kick(false); };
+  document.addEventListener("visibilitychange", wake);
+  addEventListener("pageshow", wake);
+  addEventListener("online", () => kick(true));
+  setInterval(() => {
+    if (document.visibilityState !== "visible" || !watched.size) return;
+    const limit = Math.min(...watched.values());
+    if (Date.now() - lastMsg > limit) kick(true);
+  }, 3000);
 
   window.Bus = {
     sub(topic, cb) {
@@ -53,6 +76,8 @@
       });
     },
     onStatus(cb) { statusCbs.push(cb); ensure(); cb(connected); },
+    // The sender repeats this topic every few seconds; silence longer than ms means a dead connection.
+    watch(topic, ms) { watched.set(topic, ms); },
     get connected() { return connected; },
   };
 })();
