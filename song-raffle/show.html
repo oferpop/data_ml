@@ -55,6 +55,7 @@ h1 span { color: var(--spot); }
 .card small { color: var(--muted); font-size: .9rem; }
 .card .go { color: var(--spot); font-size: 1.4rem; }
 .card.current { border-color: var(--spot); box-shadow: 0 0 0 2px var(--spot); }
+.card.vip { border-color: var(--spot); background: linear-gradient(135deg, color-mix(in srgb, var(--spot) 18%, var(--panel)), var(--panel)); }
 .card.current small::after { content: " · עכשיו בהופעה"; color: var(--spot); font-weight: 800; }
 .thanks { background: var(--panel); border: 1px solid var(--spot); border-radius: 16px; padding: 18px; text-align: center; display: grid; gap: 6px; }
 .thanks b { font-family: var(--font-display); font-size: 2.6rem; line-height: 1; color: var(--spot); }
@@ -105,10 +106,15 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
   </section>
 
   <div class="cards">
-    <a class="card" id="c-vote" href="#" target="_blank" rel="noopener">
-      <span class="ico">🗳</span>
-      <span><b>בוחרים את שיר הסיום</b><small>ההצבעה בראש העמוד שלנו בפייסבוק</small></span>
-      <span class="go">←</span>
+    <div class="card vip" id="c-vip" hidden>
+      <span class="ico">⭐</span>
+      <span><b id="vipTitle">אתם במועדון ה־VIP של המג׳יקל</b><small>נרשמתם, ואתם בהגרלות ובחידון. תסתכלו על המסך במהלך ההופעה!</small></span>
+      <span class="go">✓</span>
+    </div>
+    <a class="card" id="c-beatle" href="#vote" hidden>
+      <span class="ico">🎤</span>
+      <span><b>מי הביטל שלכם?</b><small>ההצבעה תיפתח כאן במהלך ההופעה. ג׳ון, פול, ג׳ורג׳ או רינגו?</small></span>
+      <span class="go">⏳</span>
     </a>
     <a class="card" id="c-signup" href="signup-site/">
       <span class="ico">🎸</span>
@@ -133,6 +139,11 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
     <a class="card" id="c-facebook" href="#" target="_blank" rel="noopener">
       <span class="ico">👍</span>
       <span><b>עקבו אחרינו בפייסבוק</b><small>תמונות מהערב, וההצבעה על שיר הסיום</small></span>
+      <span class="go">←</span>
+    </a>
+    <a class="card" id="c-vote" href="#" target="_blank" rel="noopener">
+      <span class="ico">🗳</span>
+      <span><b>בוחרים את שיר הסיום</b><small>ההצבעה בראש העמוד שלנו בפייסבוק</small></span>
       <span class="go">←</span>
     </a>
   </div>
@@ -160,7 +171,7 @@ if (FACEBOOK_URL) { $("c-facebook").href = FACEBOOK_URL; $("c-vote").href = FACE
 
 // Which cards each phase opens.
 const PHASES = {
-  before: { line: "ערב ביטלס · ההופעה עוד רגע מתחילה", text: "נרשמים, עונים על החידון ושולחים תמונה. שמרו את הדף פתוח: הוא יראה לכם מה קורה בהופעה.",
+  before: { line: "ערב ביטלס · ההופעה עוד רגע מתחילה", text: "אתם בפנים! שמרו את הדף פתוח: כאן ייפתח לכם כל מה שקורה בהופעה.",
     cards: ["c-vote", "c-signup", "c-photo"] },
   during: { line: "ערב ביטלס · ההופעה התחילה!", text: "שלחו תמונות מההופעה, והדליקו את הטלפון כשהלהקה קוראת לכם.",
     cards: ["c-vote", "c-photo", "c-lights"] },
@@ -224,6 +235,8 @@ const CARD_FEATS = { "c-signup": ["trivia", "song", "shirt"], "c-photo": ["photo
 const cardOff = (id) => CARD_FEATS[id] && CARD_FEATS[id].every((f) => off.includes(f));
 
 // Sign-up comes first: until this phone has signed up (and approved updates), the page offers only the sign-up.
+// ?reset=1 forgets this phone's sign-up (for testing the audience's first visit).
+if (new URLSearchParams(location.search).has("reset")) { try { localStorage.removeItem("mb-joined"); } catch {} }
 const joined = () => { try { return !!localStorage.getItem("mb-joined"); } catch { return false; } };
 // The QR lands straight on the sign-up page; once signed up, this page opens everything.
 if (!joined()) location.replace($("c-signup").getAttribute("href"));
@@ -235,6 +248,10 @@ function show(phase, stage) {
   const p = PHASES[phase] || PHASES.before, inside = joined();
   $("phaseLine").textContent = p.line;
   $("phaseText").textContent = inside ? p.text : "קודם נרשמים למועדון ה־VIP, פעם אחת וזה לוקח דקה. מיד אחרי ההרשמה ייפתח לכם כאן כל מה שיש בהופעה.";
+  $("c-vip").hidden = !inside;
+  try { const me = JSON.parse(localStorage.getItem("mb-joined") || "{}"); if (me.name) $("vipTitle").textContent = `${me.name}, אתם במועדון ה־VIP של המג׳יקל`; } catch {}
+  // "Which Beatle?" waits here until the band opens a round (then the vote itself shows above).
+  $("c-beatle").hidden = !inside || phase === "after" || off.includes("beatle") || !!beatle;
   for (const id of ["c-thanks", "c-signup", "c-photo", "c-lights", "c-vote", "c-whatsapp", "c-facebook"]) {
     const gated = inside ? id === "c-signup" : id !== "c-signup" && !OPEN_BEFORE_JOIN.includes(id);
     $(id).hidden = gated || (id !== "c-signup" && !p.cards.includes(id)) || (id in LINKED && !LINKED[id]) || (id !== "c-signup" && cardOff(id));
