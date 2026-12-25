@@ -83,8 +83,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
     <label class="field" for="song" id="songField">איזה שיר של הביטלס הייתם רוצים לבחור?<select id="song"></select></label>
     <label class="field" for="city">באיזו עיר אתם גרים?<input type="text" id="city" maxlength="40" autocomplete="address-level2"></label>
     <label class="field" for="area" id="areaField">באיזה אזור?<select id="area"></select></label>
-    <label class="field" for="phone">טלפון נייד (לעדכונים בוואטסאפ)<input type="tel" id="phone" inputmode="tel" placeholder="050-1234567" autocomplete="tel" style="direction:ltr;text-align:right"></label>
-    <label class="field" for="email">מייל (אפשר במקום הטלפון)<input type="email" id="email" inputmode="email" placeholder="name@gmail.com" autocomplete="email" style="direction:ltr;text-align:right"></label>
+    <label class="field" for="phone">טלפון נייד<input type="tel" id="phone" inputmode="tel" placeholder="050-1234567" autocomplete="tel" style="direction:ltr;text-align:right"></label>
+    <label class="field" for="email">מייל<input type="email" id="email" inputmode="email" placeholder="name@gmail.com" autocomplete="email" style="direction:ltr;text-align:right"></label>
     <label class="check" for="consent"><input type="checkbox" id="consent"><span id="consentText"></span></label>
     <label class="check" for="updates"><input type="checkbox" id="updates"><span id="updatesText"></span></label>
     <p class="hint" id="privacy"></p>
@@ -117,19 +117,14 @@ let DATA;
 
 function build() {
   if (VENUE) { $("venue").textContent = "📍 ההופעה הערב: " + VENUE; $("venue").hidden = false; }
-  $("song").append(opt("", "בחרו שיר…"), ...DATA.songs.map((s) => opt(s)));
-  $("area").append(opt("", "בחרו אזור…"), ...DATA.areas.map((a) => opt(a)));
-  // Newer sheets don't ask for a song or an area (the raffle winner picks the song on the night).
-  // No song question any more. The area question goes too once the Apps Script is updated (noSongArea);
-  // until then the old script still requires an area, so it stays.
-  const slim = DATA.noSongArea === true;
+  // No song or area questions any more (see the submit handler for the old Apps Script).
   $("songField").remove();
-  if (slim) $("areaField").remove();
+  $("areaField").remove();
   $("consentText").textContent = "אני מאשר/ת להשתתף בהגרלה, ושהשם שלי יוצג על המסך בהופעה.";
   $("updatesText").textContent = `אני מסכים/ה לקבל מ־${DATA.artist} הודעות פרסומיות בוואטסאפ, ב‑SMS או במייל על הופעות באזור שלי. אפשר להסיר את עצמי בכל עת בהודעת "הסר".`;
   $("privacy").textContent = `את הפרטים אוסף ${DATA.artist} (${DATA.contact}). השם והשיר משמשים להגרלה. הטלפון, המייל, העיר והאזור ישמשו רק לעדכונים על הופעות, ורק אם סימנתם את האישור. הפרטים לא יועברו לאחרים, ואפשר לבקש לעיין בהם, לתקן או למחוק אותם בכל עת.`;
   $("privacy").textContent = $("privacy").textContent.replace("השם והשיר משמשים", "השם משמש");
-  if (slim) $("privacy").textContent = $("privacy").textContent.replace("העיר והאזור", "והעיר").replace("הטלפון, המייל, והעיר", "הטלפון, המייל והעיר");
+  $("privacy").textContent = $("privacy").textContent.replace("העיר והאזור", "והעיר").replace("הטלפון, המייל, והעיר", "הטלפון, המייל והעיר");
   DATA.quiz.forEach((item, i) => {
     const box = document.createElement("div");
     box.className = "q";
@@ -169,19 +164,18 @@ $("form").addEventListener("submit", async (e) => {
     phone: $("phone").value.trim(), email: $("email").value.trim(), consent: $("consent").checked, updates: $("updates").checked, venue: VENUE,
     answers: DATA.quiz.map((_, i) => (document.querySelector(`input[name="q${i}"]:checked`) || {}).value || ""),
   };
-  if (DATA.noSongArea === true) { if (!f.name || !f.city) return error("נא למלא שם ועיר."); }
-  else {
-    if (!f.name || !f.city || !f.area) return error("נא למלא שם, עיר ואזור.");
-    // The old Apps Script still insists on a song from its list; it isn't used any more.
+  if (!f.name || !f.city || !f.phone || !f.email) return error("נא למלא שם, עיר, טלפון ומייל.");
+  if (DATA.noSongArea !== true) {
+    // The old Apps Script still insists on a song and an area from its lists; neither is asked or used any more.
     f.song = DATA.songs[0] || "";
+    f.area = DATA.areas[0] || "";
   }
   if (!f.consent) return error("כדי להשתתף בהגרלה צריך לסמן את אישור ההשתתפות.");
   const phoneOk = /^(\+972-?|0)5\d[- ]?\d{3}[- ]?\d{4}$/.test(f.phone), emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email);
-  if (f.phone && !phoneOk) return error("מספר הטלפון לא נראה תקין. למשל: 050-1234567.");
-  if (f.email && !emailOk) return error("כתובת המייל לא נראית תקינה.");
+  if (!phoneOk) return error("מספר הטלפון לא נראה תקין. למשל: 050-1234567.");
+  if (!emailOk) return error("כתובת המייל לא נראית תקינה.");
   // Signing up opens everything else in the show, and that needs the updates consent too.
   if (!f.updates) return error("כדי להיכנס לכל מה שיש בהופעה צריך לאשר קבלת עדכונים מאיתנו.");
-  if (f.updates && !phoneOk && !emailOk) return error("לקבלת עדכונים צריך טלפון נייד או מייל.");
   error("");
   $("go").disabled = true;
   try {
