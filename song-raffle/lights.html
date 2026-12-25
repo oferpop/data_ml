@@ -61,11 +61,15 @@ body.control{background:var(--stage);overflow:auto;height:auto}
 .small{font-size:.85rem;color:var(--muted)}
 #sendState{font-size:.85rem}
 kbd{border:1px solid var(--line);border-radius:4px;padding:0 5px;font:inherit;font-size:.75rem;color:var(--muted)}
+.back-home { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; z-index: 2147483000; padding: 8px 14px; border-radius: 999px; background: rgba(0, 0, 0, .45); color: #fff; text-decoration: none; font-weight: 700; font-size: .95rem; border: 1px solid rgba(255, 255, 255, .35); }
+body.control .back-home { display: none; }
 </style>
 </head>
 <body>
 
 <!-- Audience -->
+<a class="back-home" id="backHome" href="show.html">→ חזרה למסך הראשי</a>
+<script>(() => { const v = new URLSearchParams(location.search).get("venue"); if (v) document.getElementById("backHome").href += "?venue=" + encodeURIComponent(v); })();</script>
 <div id="light"></div>
 <div id="status"></div>
 <div id="hint"></div>

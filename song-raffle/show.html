@@ -71,6 +71,7 @@ h1 span { color: var(--spot); }
 .vote-grid button[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, var(--stage)); box-shadow: 0 0 20px color-mix(in srgb, var(--c) 45%, transparent); }
 .vote-note { font-size: .95rem; color: var(--muted); min-height: 1.4em; }
 a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
+.back-in { justify-self: center; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--stage); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -103,18 +104,19 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
       <button type="button" data-m="ringo" style="--c:#e2512b"><span>🥁</span>רינגו<small>תופים</small></button>
     </div>
     <div class="vote-note" id="voteNote" aria-live="polite"></div>
+    <button class="back-in" id="voteBack" type="button">→ חזרה למסך הראשי</button>
   </section>
 
   <div class="cards">
-    <div class="card vip" id="c-vip" hidden>
+    <a class="card vip" id="c-vip" href="signup-site/?member=1" hidden>
       <span class="ico">⭐</span>
       <span><b id="vipTitle">אתם במועדון ה־VIP של המג׳יקל</b><small>נרשמתם, ואתם בהגרלות ובחידון. תסתכלו על המסך במהלך ההופעה!</small></span>
-      <span class="go">✓</span>
-    </div>
+      <span class="go">←</span>
+    </a>
     <a class="card" id="c-beatle" href="#vote" hidden>
       <span class="ico">🎤</span>
       <span><b>מי הביטל שלכם?</b><small>ההצבעה תיפתח כאן במהלך ההופעה. ג׳ון, פול, ג׳ורג׳ או רינגו?</small></span>
-      <span class="go">⏳</span>
+      <span class="go">←</span>
     </a>
     <a class="card" id="c-signup" href="signup-site/">
       <span class="ico">🎸</span>
@@ -165,6 +167,9 @@ if (venue) {
   $("venue").textContent = "📍 ההופעה הערב: " + venue;
   $("venue").hidden = false;
   $("c-signup").href = "signup-site/?venue=" + encodeURIComponent(venue);
+  $("c-vip").href = "signup-site/?member=1&venue=" + encodeURIComponent(venue);
+  $("c-photo").href = "signup-site/photo.html?venue=" + encodeURIComponent(venue);
+  $("c-lights").href = "lights.html?venue=" + encodeURIComponent(venue);
 }
 if (WHATSAPP_URL) $("c-whatsapp").href = WHATSAPP_URL;
 if (FACEBOOK_URL) { $("c-facebook").href = FACEBOOK_URL; $("c-vote").href = FACEBOOK_URL; }
@@ -204,10 +209,15 @@ const myId = (() => {
 const myVote = (r) => { try { return localStorage.getItem("mb-vote-" + r); } catch { return null; } };
 let lastSent = 0;
 document.querySelectorAll("#voteGrid button").forEach((b) => (b.querySelector("span").innerHTML = `<img src="img/beatle-${b.dataset.m}.webp" alt="">`));
+let beatlePreview = false; // the "Which Beatle?" card was tapped before the band opened a round
 function drawVote() {
   const v = beatle && myVote(beatle.r);
-  $("vote").hidden = !beatle || off.includes("beatle") || !joined();
-  if (!beatle) return;
+  $("vote").hidden = (!beatle && !beatlePreview) || off.includes("beatle") || !joined();
+  if (!beatle) {
+    document.querySelectorAll("#voteGrid button").forEach((b) => { b.setAttribute("aria-pressed", "false"); b.disabled = true; });
+    $("voteNote").textContent = "ההצבעה עוד לא נפתחה. כשהלהקה תפתח אותה במהלך ההופעה, תבחרו כאן ⏳";
+    return;
+  }
   document.querySelectorAll("#voteGrid button").forEach((b) => {
     b.setAttribute("aria-pressed", String(b.dataset.m === v));
     b.disabled = !beatle.open;
@@ -251,7 +261,7 @@ function show(phase, stage) {
   $("c-vip").hidden = !inside;
   try { const me = JSON.parse(localStorage.getItem("mb-joined") || "{}"); if (me.name) $("vipTitle").textContent = `${me.name}, אתם במועדון ה־VIP של המג׳יקל`; } catch {}
   // "Which Beatle?" waits here until the band opens a round (then the vote itself shows above).
-  $("c-beatle").hidden = !inside || phase === "after" || off.includes("beatle") || !!beatle;
+  $("c-beatle").hidden = !inside || phase === "after" || off.includes("beatle") || !!beatle || beatlePreview;
   for (const id of ["c-thanks", "c-signup", "c-photo", "c-lights", "c-vote", "c-whatsapp", "c-facebook"]) {
     const gated = inside ? id === "c-signup" : id !== "c-signup" && !OPEN_BEFORE_JOIN.includes(id);
     $(id).hidden = gated || (id !== "c-signup" && !p.cards.includes(id)) || (id in LINKED && !LINKED[id]) || (id !== "c-signup" && cardOff(id));
@@ -271,6 +281,11 @@ function show(phase, stage) {
     $("nowText").textContent = on.text;
   }
 }
+$("c-beatle").addEventListener("click", (e) => {
+  e.preventDefault(); beatlePreview = true; show(lastPhase, lastStage);
+  $("vote").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+$("voteBack").addEventListener("click", () => { beatlePreview = false; show(lastPhase, lastStage); scrollTo({ top: 0, behavior: "smooth" }); });
 show("before");
 // Back from the sign-up page (or another tab): open what's now unlocked.
 addEventListener("pageshow", () => show(lastPhase, lastStage));

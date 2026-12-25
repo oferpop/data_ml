@@ -65,6 +65,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .done .big { font-family: var(--font-display); font-size: 4.4rem; line-height: 1; color: var(--spot); text-shadow: 0 0 40px rgba(255, 201, 74, .45); }
 .done p { margin: 0; font-size: 1.15rem; }
 .group { background: #25d366; color: #062b14; font-weight: 800; text-decoration: none; padding: 10px 20px; border-radius: 999px; }
+.back-home { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; justify-self: start; width: fit-content; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); text-decoration: none; font-weight: 700; font-size: .95rem; }
+.back-home:hover, .back-home:focus-visible { border-color: var(--spot); color: var(--spot); }
 </style>
 <style>
 .pick { position: relative; overflow: hidden; display: block; text-align: center; }
@@ -77,6 +79,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 </head>
 <body>
 <main>
+  <a class="back-home" id="backHome" href="../show.html">→ חזרה למסך הראשי</a>
+<script>(() => { const v = new URLSearchParams(location.search).get("venue"); if (v) document.getElementById("backHome").href += "?venue=" + encodeURIComponent(v); })();</script>
   <div class="head">
     <div class="eyebrow">ערב ביטלס · קיר התמונות</div>
     <h1>שלחו <span>תמונה</span></h1>
