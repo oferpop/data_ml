@@ -135,12 +135,13 @@ body.control .back-home { display: none; }
   </section>
 </main>
 
+<script src="vendor/mqtt.min.js"></script>
+<script src="bus.js"></script>
 <script>
 (() => {
-  // ---- Shared channel: a public ntfy.sh topic. Phones only listen; the desk publishes.
+  // ---- Shared channel: a public MQTT topic (bus.js). Phones only listen; the desk publishes signed cues.
   // Change TOPIC to a new random string if you ever want a fresh channel.
-  const TOPIC = "magicalband-lights-7q4xk2v9";
-  const BASE = "https://ntfy.sh/" + TOPIC;
+  const TOPIC = "magicalband/lights-7q4xk2v9";
   const STROBE_MIN_PERIOD = 400; // ms between strobe flashes, i.e. no more than 2.5 flashes a second
   const LEAD_MS = 500;  // every cue is scheduled this far ahead, so all phones switch together despite network lag
 
@@ -233,14 +234,10 @@ body.control .back-home { display: none; }
     document.addEventListener("visibilitychange", () => { if (joined && document.visibilityState === "visible") { keepAwake(); connect(); } });
 
     function connect() {
-      if (es && es.readyState !== 2) return;
-      // since=10m: a phone that joins mid-show catches the cue that is already running.
-      es = new EventSource(BASE + "/sse?since=10m");
-      es.onopen = () => { status.textContent = "● מחובר"; };
-      es.onerror = () => { status.textContent = "○ מתחבר מחדש…"; };
-      es.onmessage = (e) => {
-        try { const m = JSON.parse(e.data); if (m.event === "message") verified(m.message).then(take, () => {}); } catch {}
-      };
+      if (es) return;
+      // The last cue is retained: a phone that joins mid-show catches the cue that is already running.
+      es = Bus.sub(TOPIC, (text) => { verified(text).then(take, () => {}); });
+      Bus.onStatus((c) => { status.textContent = c ? "● מחובר" : "○ מתחבר מחדש…"; });
     }
 
     function loop() {
@@ -319,8 +316,11 @@ body.control .back-home { display: none; }
     try {
       const p = JSON.stringify(q);
       const sig = toB64(await crypto.subtle.sign(SIGN, signKey, enc(p)));
-      const r = await fetch(BASE, { method: "POST", body: JSON.stringify({ p, s: sig }) });
-      $("sendState").textContent = r.ok ? "✓ נשלח לקהל" : (r.status === 429 ? "⚠ יותר מדי שליחות, חכו כמה שניות" : "⚠ השליחה נכשלה (" + r.status + ")");
+      await Promise.race([
+        Bus.pub(TOPIC, JSON.stringify({ p, s: sig }), { retain: true }),
+        new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 8000)),
+      ]);
+      $("sendState").textContent = "✓ נשלח לקהל";
     } catch { $("sendState").textContent = "⚠ אין חיבור לאינטרנט"; }
   }
 

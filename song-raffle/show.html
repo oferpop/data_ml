@@ -162,11 +162,13 @@ a:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
   </div>
 </main>
 
+<script src="vendor/mqtt.min.js"></script>
+<script src="bus.js"></script>
 <script>
 // The show screen announces the phase of the evening (before / during / after, chosen by the band) and the part
-// that is on (keys 1-6) on this ntfy topic; this page only listens. A message can only pick among the cards
+// that is on (keys 1-6) on this MQTT topic (bus.js); this page only listens. A message can only pick among the cards
 // below: every link is fixed here, so nobody can slip a link to the audience through the topic.
-const STAGE_TOPIC = "https://ntfy.sh/magicalband-stage-p3n8w5r1";
+const STAGE_TOPIC = "magicalband/stage-p3n8w5r1";
 // The band's links for after the show. A card with no link stays hidden.
 const WHATSAPP_URL = "";
 const FACEBOOK_URL = "https://www.facebook.com/MagicalBandBeatlemania/";
@@ -222,7 +224,7 @@ const STAGES = {
 const LINKED = { "c-whatsapp": WHATSAPP_URL, "c-facebook": FACEBOOK_URL, "c-vote": FACEBOOK_URL };
 
 // "Which Beatle?": the band opens a round from the show screen; each phone sends one vote (it may change it).
-const VOTE_TOPIC = "https://ntfy.sh/magicalband-beatle-v6k2m9q4";
+const VOTE_TOPIC = "magicalband/beatle-v6k2m9q4";
 let beatle = null; // { r: round id, open }
 const CLOSED_SHOWN_MS = 3 * 60 * 1000;
 let closedTimer = 0;
@@ -257,8 +259,10 @@ document.querySelectorAll("#voteGrid button").forEach((b) => (b.onclick = async 
   lastSent = Date.now();
   const r = beatle.r;
   try {
-    const res = await fetch(VOTE_TOPIC, { method: "POST", body: JSON.stringify({ r, m: b.dataset.m, id: myId }) });
-    if (!res.ok) throw new Error(res.status);
+    await Promise.race([
+      Bus.pub(VOTE_TOPIC, JSON.stringify({ r, m: b.dataset.m, id: myId })),
+      new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 8000)),
+    ]);
     try { localStorage.setItem("mb-vote-" + r, b.dataset.m); } catch {}
     drawVote();
   } catch {
@@ -319,16 +323,16 @@ addEventListener("pageshow", () => show(lastPhase, lastStage));
 addEventListener("visibilitychange", () => { if (!document.hidden) show(lastPhase, lastStage); });
 addEventListener("storage", (e) => { if (e.key === "mb-joined") show(lastPhase, lastStage); });
 
-// since=6h: a phone that opens the page mid-show still learns the phase and the part that are on now.
+// The show screen's last message is retained, so a phone that opens the page mid-show still learns
+// the phase and the part that are on now.
 let latest = 0;
 function listen() {
-  const es = new EventSource(STAGE_TOPIC + "/sse?since=6h");
-  es.onmessage = (e) => {
+  Bus.sub(STAGE_TOPIC, (text) => {
     try {
-      const m = JSON.parse(e.data);
-      if (m.event !== "message" || m.time < latest) return;
+      const q = JSON.parse(text);
+      const m = { time: (typeof q.t === "number" ? q.t : Date.now()) / 1000 };
+      if (m.time < latest) return;
       latest = m.time;
-      const q = JSON.parse(m.message);
       off = Array.isArray(q.off) ? q.off : [];
       beatle = q.beatle && typeof q.beatle.r === "number" ? { r: q.beatle.r, open: !!q.beatle.open } : null;
       // A closed round shows "closed" through the reveal, then the page goes back to the waiting card.
@@ -340,7 +344,7 @@ function listen() {
       }
       show(q.phase, q.stage);
     } catch {}
-  };
+  });
 }
 listen();
 </script>

@@ -751,6 +751,8 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
 })();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="vendor/mqtt.min.js"></script>
+<script src="bus.js"></script>
 <script>
 (() => {
   const KEY = "song-raffle-v1";
@@ -767,9 +769,9 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   const FB_PAGE = "https://www.facebook.com/MagicalBandBeatlemania/";
   const fbEmbed = () => "https://www.facebook.com/plugins/page.php?href=" + encodeURIComponent(FB_PAGE) +
     "&tabs=timeline&width=500&height=800&small_header=true&adapt_container_width=true&hide_cover=false&show_facepile=false&locale=he_IL&t=" + Date.now();
-  const STAGE_TOPIC = "https://ntfy.sh/magicalband-stage-p3n8w5r1";
+  const STAGE_TOPIC = "magicalband/stage-p3n8w5r1";
   // Phones post their "which Beatle?" vote here; the screen counts one vote per phone, the latest one wins.
-  const VOTE_TOPIC = "https://ntfy.sh/magicalband-beatle-v6k2m9q4";
+  const VOTE_TOPIC = "magicalband/beatle-v6k2m9q4";
   const BEATLES = [
     // The instruments each one played in the band.
     { id: "john", name: "ג׳ון", ico: "🎸", inst: "גיטרה ריתם", model: "Epiphone Casino", c: "#f2b215" },
@@ -1579,7 +1581,9 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
   // Tell the audience page (show.html) which part of the evening is on, so it can point phones there.
   function announceStage() {
     const b = state.beatle;
-    fetch(STAGE_TOPIC, { method: "POST", body: JSON.stringify({ phase: state.phase, stage: state.mode, off: state.off, beatle: b.round ? { r: b.round, open: b.open } : null }) }).catch(() => {});
+    // Retained: a phone that opens the page later gets the latest state right away.
+    Bus.pub(STAGE_TOPIC, JSON.stringify({ phase: state.phase, stage: state.mode, off: state.off, beatle: b.round ? { r: b.round, open: b.open } : null, t: Date.now() }), { retain: true })
+      .catch(() => toast("⚠ אין חיבור: הטלפונים לא קיבלו את העדכון"));
   }
 
   // ---------- Tonight's features ----------
@@ -1653,20 +1657,21 @@ body.projection .proj-exit:hover, body.projection .proj-exit:focus-visible { opa
     if (btSource) { btSource.close(); btSource = null; }
     const b = state.beatle;
     if (!b.round) return;
+    // Votes are kept on this computer, so a reload mid-round doesn't lose them.
     btVotes = {};
-    btSource = new EventSource(`${VOTE_TOPIC}/sse?since=${Math.floor(b.round / 1000) - 5}`);
-    btSource.onmessage = (e) => {
+    try { const kept = JSON.parse(localStorage.getItem("mb-bt-votes") || "{}"); if (kept.r === b.round) btVotes = kept.votes || {}; } catch {}
+    const unsub = Bus.sub(VOTE_TOPIC, (text) => {
       try {
-        const msg = JSON.parse(e.data);
-        if (msg.event !== "message") return;
-        const v = JSON.parse(msg.message);
+        const v = JSON.parse(text);
         if (v.r !== b.round || typeof v.id !== "string" || !BEATLES.some((m) => m.id === v.m)) return;
         // Votes that arrive after the band closed the vote don't count.
-        if (b.closedAt && msg.time * 1000 > b.closedAt) return;
+        if (b.closedAt && Date.now() > b.closedAt) return;
         btVotes[v.id.slice(0, 40)] = v.m;
+        try { localStorage.setItem("mb-bt-votes", JSON.stringify({ r: b.round, votes: btVotes })); } catch {}
         if (state.mode === "beatle" && !btAnim) { if (b.open) btSet(btShares()); render(); }
       } catch {}
-    };
+    });
+    btSource = { close: unsub };
   }
   function beatleNext() {
     const b = state.beatle;
