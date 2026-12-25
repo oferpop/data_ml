@@ -238,10 +238,12 @@ const myId = (() => {
 const myVote = (r) => { try { return localStorage.getItem("mb-vote-" + r); } catch { return null; } };
 let lastSent = 0;
 document.querySelectorAll("#voteGrid button").forEach((b) => (b.querySelector("span").innerHTML = `<img src="img/beatle-${b.dataset.m}.webp" alt="">`));
-let beatlePreview = false; // the "Which Beatle?" card was tapped before the band opened a round
+let beatlePreview = false; // the "Which Beatle?" card was tapped (opens the vote, or its preview before a round)
+let collapsedRound = 0;     // "back" was pressed during this round: show the card, not the open vote
+const voteExpanded = () => beatlePreview || (!!beatle && beatle.r !== collapsedRound);
 function drawVote() {
   const v = beatle && myVote(beatle.r);
-  $("vote").hidden = (!beatle && !beatlePreview) || off.includes("beatle") || !joined();
+  $("vote").hidden = !voteExpanded() || off.includes("beatle") || !joined();
   if (!beatle) {
     document.querySelectorAll("#voteGrid button").forEach((b) => { b.setAttribute("aria-pressed", "false"); b.disabled = true; });
     $("voteNote").textContent = "ההצבעה עוד לא נפתחה. כשהלהקה תפתח אותה במהלך ההופעה, תבחרו כאן ⏳";
@@ -264,7 +266,7 @@ document.querySelectorAll("#voteGrid button").forEach((b) => (b.onclick = async 
       new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 8000)),
     ]);
     try { localStorage.setItem("mb-vote-" + r, b.dataset.m); } catch {}
-    drawVote();
+    show(lastPhase, lastStage);
   } catch {
     $("voteNote").textContent = "לא הצלחנו לשלוח, נסו שוב בעוד רגע";
   }
@@ -292,7 +294,12 @@ function show(phase, stage) {
   $("c-vip").hidden = !inside;
   try { const me = JSON.parse(localStorage.getItem("mb-joined") || "{}"); if (me.name) $("vipTitle").textContent = `${me.name}, אתם במועדון ה־VIP של המג׳יקל`; } catch {}
   // "Which Beatle?" waits here until the band opens a round (then the vote itself shows above).
-  $("c-beatle").hidden = !inside || phase === "after" || off.includes("beatle") || !!beatle || beatlePreview;
+  $("c-beatle").hidden = !inside || phase === "after" || off.includes("beatle") || voteExpanded();
+  const live = beatle && beatle.open;
+  $("c-beatle").querySelector("small").textContent = live
+    ? (myVote(beatle.r) ? "הצבעתם ✓ אפשר להחליף עד שההצבעה נסגרת" : "ההצבעה פתוחה עכשיו! לחצו כדי להצביע")
+    : "ההצבעה תיפתח כאן במהלך ההופעה. ג׳ון, פול, ג׳ורג׳ או רינגו?";
+  $("c-beatle").classList.toggle("vip", !!live);
   for (const id of ["c-thanks", "c-signup", "c-photo", "c-lights", "c-vote", "c-whatsapp", "c-facebook"]) {
     const gated = inside ? id === "c-signup" : id !== "c-signup" && !OPEN_BEFORE_JOIN.includes(id);
     $(id).hidden = gated || (id !== "c-signup" && !p.cards.includes(id)) || (id in LINKED && !LINKED[id]) || (id !== "c-signup" && cardOff(id));
@@ -312,11 +319,12 @@ function show(phase, stage) {
     $("nowText").textContent = on.text;
   }
 }
-$("c-beatle").addEventListener("click", (e) => {
+document.addEventListener("click", (e) => {
+  if (!e.target.closest('a[href="#vote"]')) return;
   e.preventDefault(); beatlePreview = true; show(lastPhase, lastStage);
   $("vote").scrollIntoView({ behavior: "smooth", block: "start" });
 });
-$("voteBack").addEventListener("click", () => { beatlePreview = false; show(lastPhase, lastStage); scrollTo({ top: 0, behavior: "smooth" }); });
+$("voteBack").addEventListener("click", () => { beatlePreview = false; if (beatle) collapsedRound = beatle.r; show(lastPhase, lastStage); scrollTo({ top: 0, behavior: "smooth" }); });
 show("before");
 // Back from the sign-up page (or another tab): open what's now unlocked.
 addEventListener("pageshow", () => show(lastPhase, lastStage));
